@@ -16,6 +16,7 @@ export type ShopPolicies = {
   current_offer_note: string | null
   pickup_note: string | null
   courier_tracking: boolean
+  customer_whatsapp: string | null
 }
 
 export const EMPTY_SHOP_POLICIES: ShopPolicies = {
@@ -36,6 +37,7 @@ export const EMPTY_SHOP_POLICIES: ShopPolicies = {
   current_offer_note: null,
   pickup_note: null,
   courier_tracking: false,
+  customer_whatsapp: null,
 }
 
 export function parseShopPolicies(raw: unknown): ShopPolicies {
@@ -49,6 +51,11 @@ export function parseShopPolicies(raw: unknown): ShopPolicies {
         : null
   const str = (value: unknown) =>
     typeof value === 'string' && value.trim() ? value.trim() : null
+  const whatsapp = (value: unknown) => {
+    if (typeof value !== 'string' && typeof value !== 'number') return null
+    const digits = String(value).replace(/\D/g, '')
+    return /^\d{8,15}$/.test(digits) ? digits : null
+  }
   return {
     has_physical_store: record.has_physical_store === true,
     address: str(record.address),
@@ -68,5 +75,6 @@ export function parseShopPolicies(raw: unknown): ShopPolicies {
     current_offer_note: str(record.current_offer_note),
     pickup_note: str(record.pickup_note),
     courier_tracking: record.courier_tracking === true,
+    customer_whatsapp: whatsapp(record.customer_whatsapp),
   }
 }

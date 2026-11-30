@@ -25,7 +25,6 @@ export function PlanCard({
   emoji,
   title,
   price,
-  compareAtPrice,
   subtitle,
   features,
   isCurrent = false,
@@ -36,7 +35,7 @@ export function PlanCard({
   className = '',
 }: Props) {
   const isStarterLimited = tone === 'starter-limited'
-  const isTrialOffer = tone === 'trial-offer' && !!compareAtPrice
+  const isTrialOffer = tone === 'trial-offer'
   const { isDark } = useAppTheme()
 
   const toneClass = isStarterLimited
@@ -67,11 +66,10 @@ export function PlanCard({
 
             {isTrialOffer ? (
               <div className="mt-3">
-                <p className="text-[17px] font-semibold text-gray-500 line-through">{compareAtPrice}</p>
-                <div className="mt-1 flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <p className="text-[28px] font-extrabold leading-8 text-brand-green">{price}</p>
                   <span className="rounded-full bg-brand-green/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-brand-green">
-                    1st month
+                    14 days free
                   </span>
                 </div>
               </div>

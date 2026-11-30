@@ -50,6 +50,7 @@ export const endpoints = {
   instagramForward: '/api/instagram/forward',
   subscriptionsPricing: '/api/subscriptions/pricing',
   subscriptionsCheckout: '/api/subscriptions/checkout',
+  subscriptionsTrial: '/api/subscriptions/trial',
   subscriptionsVerify: '/api/subscriptions/verify',
   subscriptionsStatus: '/api/subscriptions/status',
   subscriptionsAppleSync: '/api/subscriptions/apple/sync',
