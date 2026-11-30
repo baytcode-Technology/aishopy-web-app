@@ -9,6 +9,7 @@ import { SubscriptionPlanCardsSkeleton } from '@/components/ui/Skeleton'
 import {
   createSubscriptionCheckout,
   fetchSubscriptionPricing,
+  startSubscriptionTrial,
   verifySubscriptionPayment,
   type SubscriptionCheckoutData,
   type SubscriptionPricingData,
@@ -19,7 +20,9 @@ import {
   BUSINESS_FEATURES,
   STARTER_FEATURES,
   formatSubscriptionExpiry,
+  getBusinessAfterTrialLabel,
   getBusinessPriceLabel,
+  getTrialContinueCopy,
   getPlanLabel,
   getStorePlan,
   hasPremiumAccess,
@@ -47,10 +50,9 @@ export default function SubscriptionPage() {
   const onBusinessPlan = isCurrentPlan(store, 'business')
   const onStarterPlan = isCurrentPlan(store, 'starter')
 
-  const businessPrice = premium ? getBusinessPriceLabel(store) : pricing?.price_label
-  const businessCompareAtPrice = !premium && pricing?.trial_eligible ? pricing.compare_at_label : undefined
-  const businessTone =
-    !premium && pricing?.trial_eligible ? ('trial-offer' as const) : ('default' as const)
+  const trialOffer = !premium && Boolean(pricing?.trial_eligible)
+  const businessPrice = getBusinessPriceLabel(store)
+  const businessTone = trialOffer ? ('trial-offer' as const) : ('default' as const)
 
   useEffect(() => {
     setSelectedPlan(currentPlan)
@@ -75,6 +77,12 @@ export default function SubscriptionPage() {
     setError(null)
     setSubscribing(true)
     try {
+      if (pricing?.trial_eligible) {
+        await startSubscriptionTrial(store.id)
+        await refreshStore()
+        router.replace('/subscription-success')
+        return
+      }
       const checkout = await createSubscriptionCheckout(store.id)
       setCheckoutSession(checkout)
     } catch (e) {
@@ -107,7 +115,7 @@ export default function SubscriptionPage() {
     }
   }
 
-  const subscribeLabel = !pricing?.trial_eligible ? 'Subscribe' : 'Start trial'
+  const subscribeLabel = pricing?.trial_eligible ? 'Start 14-day free trial' : 'Subscribe'
   const showPlanCards = premium || !pricingLoading
   const businessPriceLabel = businessPrice ?? getBusinessPriceLabel(store)
 
@@ -175,8 +183,9 @@ export default function SubscriptionPage() {
               emoji="🚀"
               title="AiShopy Business"
               price={businessPriceLabel}
-              compareAtPrice={businessCompareAtPrice}
-              subtitle={premium ? undefined : 'Everything in Starter +'}
+              subtitle={
+                premium ? undefined : trialOffer ? getBusinessAfterTrialLabel(store) : 'Everything in Starter +'
+              }
               features={BUSINESS_FEATURES}
               selected={selectedPlan === 'business'}
               tone={businessTone}
@@ -202,8 +211,11 @@ export default function SubscriptionPage() {
         )}
 
         <div className="flex flex-col gap-3 px-1">
+          {trialOffer ? (
+            <p className="text-[13px] leading-5 text-gray-500">{getTrialContinueCopy(store, false)}</p>
+          ) : null}
           <p className="text-[13px] leading-5 text-gray-500">
-            Auto-renewable subscription: AiShopy Business. Length: 1 month. Price: {businessPriceLabel}.
+            Subscription: AiShopy Business. Length: 1 month. Price: {businessPriceLabel}.
           </p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <a
@@ -249,9 +261,7 @@ export default function SubscriptionPage() {
         customerEmail={user?.email}
         customerPhone={store?.whatsapp_number ?? undefined}
         customerName={store?.name}
-        description={
-          checkoutSession?.is_trial ? 'Business plan — 1st month trial' : 'Business plan — 1 month'
-        }
+        description="Business plan — 1 month"
         onSuccess={(payment) => void handlePaymentSuccess(payment)}
         onDismiss={() => setCheckoutSession(null)}
       />

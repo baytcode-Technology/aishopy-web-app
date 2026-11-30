@@ -24,6 +24,17 @@ export async function fetchSubscriptionPricing(storeId: number): Promise<Subscri
   return res.data
 }
 
+export async function startSubscriptionTrial(storeId: number): Promise<{
+  started: boolean
+  subscription_expires_at: string | null
+}> {
+  const res = await authenticatedFetch<{
+    success: boolean
+    data: { started: boolean; subscription_expires_at: string | null }
+  }>(`${endpoints.subscriptionsTrial}${storeIdQuery(storeId)}`, { method: 'POST' })
+  return res.data
+}
+
 export async function createSubscriptionCheckout(
   storeId: number,
 ): Promise<SubscriptionCheckoutData> {
