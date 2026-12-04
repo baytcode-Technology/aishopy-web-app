@@ -108,6 +108,7 @@ export function DeleteAccountSection({ storeName, variant = 'card' }: Props) {
 
       <ConfirmDialog
         open={step === 'warn'}
+        tone="danger"
         title="Delete account?"
         message={warnMessage}
         confirmLabel="Continue"
@@ -117,13 +118,14 @@ export function DeleteAccountSection({ storeName, variant = 'card' }: Props) {
 
       <ConfirmDialog
         open={step === 'confirm'}
+        tone="danger"
         title="Delete forever?"
         message={
           deletesOwnedStores
             ? 'All account data and stores you own will be permanently removed. You will be signed out immediately.'
             : 'Your account and staff access will be permanently removed. Stores you work in as staff are not deleted. You will be signed out immediately.'
         }
-        confirmLabel="Delete account"
+        confirmLabel="Delete forever"
         loading={deleting}
         onConfirm={() => void handleDelete()}
         onCancel={() => {

@@ -35,8 +35,6 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 type FieldErrors = Partial<Record<keyof CreateStoreFormValues, string>>
 
 const STORE_NAME_TAKEN_HELPER = 'Already exists. Change the store name.'
-const CONTACT_TAKEN_HELPER =
-  'Already registered. Use a different number or leave it blank.'
 
 function CreateStoreForm() {
   const { signOut } = useAuth()
@@ -130,11 +128,6 @@ function CreateStoreForm() {
       if (code === 'SLUG_EXISTS' || code === 'CONFLICT') {
         setErrors({ name: STORE_NAME_TAKEN_HELPER })
         setFormError('This store name is already taken. Change the store name.')
-        return
-      }
-      if (code === 'WHATSAPP_EXISTS') {
-        setErrors({ whatsapp_number: CONTACT_TAKEN_HELPER })
-        setFormError(CONTACT_TAKEN_HELPER)
         return
       }
       setFormError(getErrorMessage(e))

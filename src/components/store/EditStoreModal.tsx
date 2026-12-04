@@ -129,12 +129,6 @@ export function EditStoreModal({ open, store, onClose, onUpdated }: Props) {
         setError('This store name is already taken. Change the store name.')
         return
       }
-      if (code === 'WHATSAPP_EXISTS') {
-        setError(
-          'This contact number is already registered. Use a different number or leave it blank.',
-        )
-        return
-      }
       setError(getErrorMessage(e, 'Could not update store'))
     } finally {
       setLoading(false)
