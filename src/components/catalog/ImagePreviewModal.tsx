@@ -11,7 +11,7 @@ export function ImagePreviewModal({ open, imageUri, title = 'Preview', onClose }
   if (!open || !imageUri) return null
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-ink">
+    <div className="fixed inset-0 z-50 flex flex-col bg-[#0A0A0B]">
       <div className="flex items-center justify-between px-4 py-3">
         <button
           type="button"
