@@ -83,46 +83,55 @@ export function OrderCustomerPhotos({ items }: { items: OrderItem[] }) {
             <p className="text-[12px] text-gray-500">{line.title}</p>
           </div>
           {line.note ? <p className="mb-2.5 text-[13px] leading-5 text-ink">{line.note}</p> : null}
-          <div className="flex flex-wrap gap-2">
-            {line.photos.map((url) => (
-              <button
-                key={url}
-                type="button"
-                onClick={() => setOpenUrl(url)}
-                className="h-24 w-24 overflow-hidden rounded-xl border border-gray-200 bg-white"
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={url} alt="" className="h-full w-full object-contain" />
-              </button>
-            ))}
-          </div>
-          <div className="mt-2.5 flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2">
             {line.photos.map((url, index) => (
-              <div key={`${url}-actions`} className="flex flex-wrap gap-x-4 gap-y-1">
-                <a
-                  href={url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-[13px] font-semibold text-brand-primary"
-                >
-                  Open original photo {index + 1}
-                </a>
+              <div key={url} className="overflow-hidden rounded-xl border border-gray-300 bg-surface">
+                <div className="flex items-center justify-end gap-1.5 border-b border-gray-200 px-2 py-2">
+                  <span className="mr-auto pl-1 text-[12px] font-semibold text-gray-500">
+                    Photo {index + 1}
+                  </span>
+                  <a
+                    href={url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex h-8 items-center rounded-full border border-gray-300 bg-surface px-3 text-[12px] font-semibold text-ink"
+                  >
+                    Open
+                  </a>
+                  <button
+                    type="button"
+                    disabled={downloadingUrl === url}
+                    onClick={() => void downloadPhoto(url, index)}
+                    aria-label={`Download photo ${index + 1}`}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-full border border-gray-300 bg-surface px-3 text-[12px] font-semibold text-ink disabled:opacity-60"
+                  >
+                    {downloadingUrl === url ? (
+                      <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-gray-300 border-t-ink" />
+                    ) : (
+                      <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+                        <path d="M12 3v10.2l3.6-3.6 1.4 1.4L12 17 7 11l1.4-1.4L11 13.2V3h1ZM5 19h14v2H5v-2Z" />
+                      </svg>
+                    )}
+                    Download
+                  </button>
+                </div>
                 <button
                   type="button"
-                  disabled={downloadingUrl === url}
-                  onClick={() => void downloadPhoto(url, index)}
-                  className="text-[13px] font-semibold text-brand-primary disabled:opacity-60"
+                  onClick={() => setOpenUrl(url)}
+                  className="block w-full bg-gray-50"
+                  aria-label={`Preview photo ${index + 1}`}
                 >
-                  {downloadingUrl === url ? 'Downloading…' : `Download photo ${index + 1}`}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={url} alt="" className="h-40 w-full object-contain" />
                 </button>
               </div>
             ))}
           </div>
+          {downloadError ? (
+            <p className="mt-2 text-[12px] font-medium text-[#E11D48]">{downloadError}</p>
+          ) : null}
         </DetailSection>
       ))}
-      {downloadError ? (
-        <p className="text-[12px] font-medium text-[#E11D48]">{downloadError}</p>
-      ) : null}
       <ImagePreviewModal
         open={openUrl != null}
         imageUri={openUrl}
