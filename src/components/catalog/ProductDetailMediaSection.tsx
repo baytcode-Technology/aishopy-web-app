@@ -81,8 +81,8 @@ export function ProductDetailMediaSection({ product, storeId, onProductUpdated, 
     [product.id, storeId, onProductUpdated],
   )
 
-  const pickFiles = (fileList: FileList | null) => {
-    const selected = Array.from(fileList ?? []).filter((file) => file.type.startsWith('image/'))
+  const pickFiles = (selectedFiles: File[]) => {
+    const selected = selectedFiles.filter((file) => file.type.startsWith('image/'))
     if (!selected.length) return
     const fullMessage = productImageLimitMessage(items.length, selected.length)
     const remaining = remainingProductImageSlots(items.length)
@@ -189,7 +189,7 @@ export function ProductDetailMediaSection({ product, storeId, onProductUpdated, 
         multiple
         className="hidden"
         onChange={(e) => {
-          const files = e.target.files
+          const files = Array.from(e.target.files ?? [])
           e.target.value = ''
           pickFiles(files)
         }}

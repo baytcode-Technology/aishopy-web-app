@@ -19,8 +19,8 @@ type Props = {
 export function ProductMediaEditor({ items, thumbnailId, onChange, error }: Props) {
   const inputRef = useRef<HTMLInputElement>(null)
 
-  const pickFiles = (fileList: FileList | null) => {
-    const selected = Array.from(fileList ?? []).filter((file) => file.type.startsWith('image/'))
+  const pickFiles = (selectedFiles: File[]) => {
+    const selected = selectedFiles.filter((file) => file.type.startsWith('image/'))
     if (!selected.length) return
     const remaining = remainingProductImageSlots(items.length)
     const allowed = selected.slice(0, remaining)
@@ -94,7 +94,7 @@ export function ProductMediaEditor({ items, thumbnailId, onChange, error }: Prop
         multiple
         className="hidden"
         onChange={(e) => {
-          const files = e.target.files
+          const files = Array.from(e.target.files ?? [])
           e.target.value = ''
           pickFiles(files)
         }}
