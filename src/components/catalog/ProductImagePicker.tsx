@@ -28,8 +28,8 @@ export function ProductImagePicker({ images, thumbnailId, onChange, error }: Pro
     inputRef.current?.click()
   }
 
-  const onFiles = (fileList: FileList | null) => {
-    const selected = Array.from(fileList ?? []).filter((file) => file.type.startsWith('image/'))
+  const onFiles = (selectedFiles: File[]) => {
+    const selected = selectedFiles.filter((file) => file.type.startsWith('image/'))
     if (selected.length === 0) return
 
     const limitMessage = productImageLimitMessage(images.length, selected.length)
@@ -110,7 +110,7 @@ export function ProductImagePicker({ images, thumbnailId, onChange, error }: Pro
         multiple
         className="hidden"
         onChange={(e) => {
-          const files = e.target.files
+          const files = Array.from(e.target.files ?? [])
           e.target.value = ''
           onFiles(files)
         }}
