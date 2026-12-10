@@ -1,6 +1,7 @@
 'use client'
 
 import { DetailHeader } from '@/components/catalog/DetailHeader'
+import { OrderCustomerPhotos } from '@/components/orders/OrderCustomerPhotos'
 import { OrderDeliveryCard } from '@/components/orders/OrderDeliveryCard'
 import { OrderInvoiceCard } from '@/components/orders/OrderInvoiceCard'
 import { OrderPaymentActions } from '@/components/orders/OrderPaymentActions'
@@ -136,6 +137,7 @@ export default function OrderDetailPage() {
             {order.payment?.payment_proof_url ? (
               <OrderPaymentProofCard url={order.payment.payment_proof_url} />
             ) : null}
+            <OrderCustomerPhotos items={order.items} />
             {order.payment?.provider === 'razorpay' &&
             order.payment_status === 'paid' &&
             order.payment.provider_payment_id ? (

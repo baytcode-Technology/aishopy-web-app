@@ -2,6 +2,10 @@
 
 import { CategoryPicker } from '@/components/catalog/CategoryPicker'
 import {
+  CustomerPhotoCountEditor,
+  resolveCustomerPhotoCount,
+} from '@/components/catalog/CustomerPhotoCountEditor'
+import {
   ProductImagePicker,
   revokePickedImages,
   type PickedProductImage,
@@ -50,6 +54,8 @@ export function CreateProductModal({
   const [variantOptions, setVariantOptions] = useState<VariantOption[]>([])
   const [variants, setVariants] = useState<GeneratedVariant[]>([])
   const [imageError, setImageError] = useState('')
+  const [requirePhotos, setRequirePhotos] = useState(false)
+  const [photoCount, setPhotoCount] = useState('1')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -73,6 +79,8 @@ export function CreateProductModal({
     setVariantOptions([])
     setVariants([])
     setImageError('')
+    setRequirePhotos(false)
+    setPhotoCount('1')
     setError('')
   }
 
@@ -103,6 +111,11 @@ export function CreateProductModal({
     }
     if (!hasVariants && (!Number.isFinite(stock) || stock < 0)) {
       setError('Stock must be a valid number')
+      return
+    }
+    const customerPhotoCount = resolveCustomerPhotoCount(requirePhotos, photoCount)
+    if (customerPhotoCount < 0) {
+      setError('Photos per item must be a whole number from 1 to 6')
       return
     }
     if (images.length === 0) {
@@ -143,6 +156,7 @@ export function CreateProductModal({
         stock_qty: hasVariants ? 0 : stock,
         track_inventory: hasVariants || stock > 0,
         status,
+        customer_photo_count: customerPhotoCount,
         is_active: status === 'active',
         category_id: categoryId ?? undefined,
         variants: variants.map((variant, index) => ({
@@ -210,6 +224,16 @@ export function CreateProductModal({
             setVariantOptions(options)
             setVariants(nextVariants)
           }}
+        />
+        <CustomerPhotoCountEditor
+          enabled={requirePhotos}
+          count={photoCount}
+          onEnabledChange={(value) => {
+            setRequirePhotos(value)
+            if (value && !photoCount.trim()) setPhotoCount('1')
+          }}
+          onCountChange={setPhotoCount}
+          disabled={loading}
         />
         <Input
           label="Description"

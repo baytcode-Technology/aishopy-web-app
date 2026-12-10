@@ -1,6 +1,10 @@
 'use client'
 
 import { CategoryPicker } from '@/components/catalog/CategoryPicker'
+import {
+  CustomerPhotoCountEditor,
+  resolveCustomerPhotoCount,
+} from '@/components/catalog/CustomerPhotoCountEditor'
 import { ProductMediaEditor } from '@/components/catalog/ProductMediaEditor'
 import { ProductStatusPicker } from '@/components/catalog/ProductStatusPicker'
 import { ProductVariantOptionsManager } from '@/components/catalog/ProductVariantOptionsManager'
@@ -70,6 +74,8 @@ export function EditProductModal({
   const [markAsNonInventory, setMarkAsNonInventory] = useState(false)
   const [deliveryDays, setDeliveryDays] = useState('')
   const [restockNote, setRestockNote] = useState('')
+  const [requirePhotos, setRequirePhotos] = useState(false)
+  const [photoCount, setPhotoCount] = useState('1')
   const [loading, setLoading] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [localError, setLocalError] = useState('')
@@ -106,6 +112,9 @@ export function EditProductModal({
       product.delivery_business_days != null ? String(product.delivery_business_days) : ''
     )
     setRestockNote(product.restock_note ?? '')
+    const photos = product.customer_photo_count ?? 0
+    setRequirePhotos(photos > 0)
+    setPhotoCount(photos > 0 ? String(photos) : '1')
   }, [product, open, initialVariants])
 
   const validateVariants = (): boolean => {
@@ -127,6 +136,12 @@ export function EditProductModal({
     setLoading(true)
     try {
       const hasVariants = generatedVariants.length > 0
+      const customerPhotoCount = resolveCustomerPhotoCount(requirePhotos, photoCount)
+      if (customerPhotoCount < 0) {
+        setLocalError('Photos per item must be a whole number from 1 to 6')
+        setLoading(false)
+        return
+      }
       const { images, thumbnail_url } = await resolveProductMediaForSave(
         product.store_id,
         mediaItems,
@@ -150,6 +165,7 @@ export function EditProductModal({
         mark_as_non_inventory: hasVariants ? false : markAsNonInventory,
         delivery_business_days: deliveryDays.trim() ? Number(deliveryDays) : null,
         restock_note: restockNote.trim() || null,
+        customer_photo_count: customerPhotoCount,
       })
       if (hasExistingVariants) {
         await persistVariantChanges({
@@ -274,6 +290,16 @@ export function EditProductModal({
             onChange={(e) => setDeliveryDays(e.target.value)}
             inputMode="numeric"
             placeholder="Blank = shop default"
+          />
+          <CustomerPhotoCountEditor
+            enabled={requirePhotos}
+            count={photoCount}
+            onEnabledChange={(value) => {
+              setRequirePhotos(value)
+              if (value && !photoCount.trim()) setPhotoCount('1')
+            }}
+            onCountChange={setPhotoCount}
+            disabled={loading}
           />
           <Input
             label="Restock note"

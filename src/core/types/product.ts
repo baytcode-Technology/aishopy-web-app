@@ -27,6 +27,7 @@ export type Product = {
   is_active: boolean
   sort_order: number
   metadata: Record<string, unknown>
+  customer_photo_count?: number
   delivery_business_days?: number | null
   restock_note?: string | null
   variant_summary?: VariantStockSummary | null
@@ -109,6 +110,7 @@ export type CreateProductPayload = {
   sort_order?: number
   metadata?: Record<string, unknown>
   category_id?: number
+  customer_photo_count?: number
   variants?: CreateProductVariantPayload[]
 }
 
@@ -147,6 +149,7 @@ export type UpdateProductPayload = Partial<{
   thumbnail_url: string
   delivery_business_days?: number | null
   restock_note?: string | null
+  customer_photo_count?: number
 }>
 
 export type UpdateProductResponse = {
