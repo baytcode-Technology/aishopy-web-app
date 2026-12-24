@@ -3,13 +3,16 @@ import { endpoints } from '@/core/api/endpoints'
 import { storeIdQuery } from '@/core/api/stores'
 import type {
   CreateSubscriptionCheckoutResponse,
+  RazorpaySubscriptionCheckout,
   SubscriptionCheckoutData,
   SubscriptionPricingData,
   VerifySubscriptionPaymentPayload,
   VerifySubscriptionPaymentResponse,
 } from '@/core/types/subscription'
 
+export { isPaddleCheckout } from '@/core/types/subscription'
 export type {
+  RazorpaySubscriptionCheckout,
   SubscriptionCheckoutData,
   SubscriptionPricingData,
   VerifySubscriptionPaymentPayload,
@@ -41,6 +44,19 @@ export async function createSubscriptionCheckout(
   const res = await authenticatedFetch<CreateSubscriptionCheckoutResponse>(
     `${endpoints.subscriptionsCheckout}${storeIdQuery(storeId)}`,
     { method: 'POST' },
+  )
+  return res.data
+}
+
+export async function verifyPaddleSubscriptionPayment(
+  checkoutId: number,
+): Promise<VerifySubscriptionPaymentResponse['data']> {
+  const res = await authenticatedFetch<VerifySubscriptionPaymentResponse>(
+    endpoints.subscriptionsPaddleVerify,
+    {
+      method: 'POST',
+      body: JSON.stringify({ checkout_id: checkoutId }),
+    },
   )
   return res.data
 }

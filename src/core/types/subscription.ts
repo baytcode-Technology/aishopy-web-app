@@ -1,4 +1,5 @@
-export type SubscriptionCheckoutData = {
+export type RazorpaySubscriptionCheckout = {
+  provider?: 'razorpay'
   checkout_id: number
   key_id: string
   order_id: string
@@ -8,6 +9,28 @@ export type SubscriptionCheckoutData = {
   store_name: string
   is_trial: boolean
   regular_amount: number
+}
+
+export type PaddleSubscriptionCheckout = {
+  provider: 'paddle'
+  checkout_id: number
+  checkout_url: string
+  amount: number
+  currency: string
+  plan: 'business'
+  store_name: string
+  is_trial: boolean
+  regular_amount: number
+}
+
+export type SubscriptionCheckoutData =
+  | RazorpaySubscriptionCheckout
+  | PaddleSubscriptionCheckout
+
+export function isPaddleCheckout(
+  checkout: SubscriptionCheckoutData,
+): checkout is PaddleSubscriptionCheckout {
+  return checkout.provider === 'paddle'
 }
 
 export type SubscriptionPricingData = {
@@ -20,6 +43,7 @@ export type SubscriptionPricingData = {
   is_trial: boolean
   price_label: string
   compare_at_label: string
+  checkout_provider?: 'razorpay' | 'paddle'
 }
 
 export type CreateSubscriptionCheckoutResponse = {

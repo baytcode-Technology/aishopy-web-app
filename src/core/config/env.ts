@@ -6,6 +6,9 @@ const storefrontPreviewBaseUrl =
   process.env.NEXT_PUBLIC_STOREFRONT_PREVIEW_BASE_URL?.trim() || `https://${storefrontBaseDomain}`
 const googleWebClientId = process.env.NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim() ?? ''
 const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim() ?? ''
+const paddleClientToken = process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN?.trim() ?? ''
+const paddleEnvironment =
+  process.env.NEXT_PUBLIC_PADDLE_ENVIRONMENT === 'live' ? 'live' : 'sandbox'
 
 export const env = {
   apiBaseUrl,
@@ -14,6 +17,8 @@ export const env = {
   storefrontPreviewBaseUrl,
   googleWebClientId,
   vapidPublicKey,
+  paddleClientToken,
+  paddleEnvironment,
 } as const
 
 export function getGoogleRedirectUri(): string {
