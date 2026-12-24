@@ -9,9 +9,11 @@ import { SubscriptionPlanCardsSkeleton } from '@/components/ui/Skeleton'
 import {
   createSubscriptionCheckout,
   fetchSubscriptionPricing,
+  isPaddleCheckout,
   startSubscriptionTrial,
+  verifyPaddleSubscriptionPayment,
   verifySubscriptionPayment,
-  type SubscriptionCheckoutData,
+  type RazorpaySubscriptionCheckout,
   type SubscriptionPricingData,
 } from '@/core/api/subscriptions'
 import { getErrorMessage } from '@/core/lib/api-error'
@@ -31,7 +33,7 @@ import {
 } from '@/core/lib/subscription'
 import { useAuth } from '@/providers/auth-provider'
 import { useStore } from '@/providers/store-provider'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
 export default function SubscriptionPage() {
@@ -41,7 +43,8 @@ export default function SubscriptionPage() {
   const [subscribing, setSubscribing] = useState(false)
   const [pricing, setPricing] = useState<SubscriptionPricingData | null>(null)
   const [pricingLoading, setPricingLoading] = useState(true)
-  const [checkoutSession, setCheckoutSession] = useState<SubscriptionCheckoutData | null>(null)
+  const searchParams = useSearchParams()
+  const [checkoutSession, setCheckoutSession] = useState<RazorpaySubscriptionCheckout | null>(null)
   const [selectedPlan, setSelectedPlan] = useState<SubscriptionPlan>('starter')
   const [error, setError] = useState<string | null>(null)
   const premium = hasPremiumAccess(store)
@@ -72,6 +75,30 @@ export default function SubscriptionPage() {
       .finally(() => setPricingLoading(false))
   }, [premium, store?.id])
 
+  useEffect(() => {
+    const checkoutId = Number(searchParams.get('paddle_checkout_id') ?? '')
+    if (!Number.isFinite(checkoutId) || checkoutId <= 0) return
+
+    let cancelled = false
+    setSubscribing(true)
+    void verifyPaddleSubscriptionPayment(checkoutId)
+      .then(async () => {
+        if (cancelled) return
+        await refreshStore()
+        router.replace('/subscription-success')
+      })
+      .catch((e) => {
+        if (!cancelled) setError(getErrorMessage(e, 'Payment received but activation failed. Contact support.'))
+      })
+      .finally(() => {
+        if (!cancelled) setSubscribing(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [refreshStore, router, searchParams])
+
   const handleSubscribe = async () => {
     if (!store?.id) return
     setError(null)
@@ -84,6 +111,10 @@ export default function SubscriptionPage() {
         return
       }
       const checkout = await createSubscriptionCheckout(store.id)
+      if (isPaddleCheckout(checkout)) {
+        window.location.assign(checkout.checkout_url)
+        return
+      }
       setCheckoutSession(checkout)
     } catch (e) {
       const message = e instanceof Error ? e.message : ''

@@ -52,6 +52,7 @@ export const endpoints = {
   subscriptionsCheckout: '/api/subscriptions/checkout',
   subscriptionsTrial: '/api/subscriptions/trial',
   subscriptionsVerify: '/api/subscriptions/verify',
+  subscriptionsPaddleVerify: '/api/subscriptions/paddle/verify',
   subscriptionsStatus: '/api/subscriptions/status',
   subscriptionsAppleSync: '/api/subscriptions/apple/sync',
   supportConversation: '/api/support/conversation',
