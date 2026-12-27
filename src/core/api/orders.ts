@@ -36,6 +36,23 @@ export async function createOrder(payload: CreateOrderPayload): Promise<CreateOr
   })
 }
 
+export async function updateOrderItems(
+  orderId: number,
+  payload: {
+    store_id: number
+    items: Array<{ product_id: number; quantity: number; variant_id?: number }>
+    fulfillment_type?: 'courier' | 'local_delivery' | 'pickup' | 'dine_in' | null
+    table_id?: number | null
+    table_number?: string
+    shipping_address?: Record<string, unknown>
+  },
+): Promise<UpdateOrderResponse> {
+  return authenticatedFetch<UpdateOrderResponse>(`${endpoints.orders}/${orderId}/items`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  })
+}
+
 export async function markOrderViewed(
   storeId: number,
   orderId: number,

@@ -2,9 +2,13 @@
 
 import { CatalogHeader } from '@/components/catalog/CatalogHeader'
 import { Button } from '@/components/ui/Button'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Input } from '@/components/ui/Input'
 import { MenuIcon } from '@/components/ui/MenuIcons'
 import { Switch } from '@/components/ui/Switch'
+import { MapPinPicker } from '@/components/store/MapPinPicker'
+import { AddTablesModal, RenameTableModal } from '@/components/store/TablesModal'
+import { deleteTable, fetchTables, updateTable, type StoreTable } from '@/core/api/tables'
 import { updateMyStore } from '@/core/api/stores'
 import { getErrorMessage } from '@/core/lib/api-error'
 import { formatMoney } from '@/core/lib/format-money'
@@ -86,6 +90,44 @@ function SwitchRow({ children, divided }: { children: ReactNode; divided?: boole
   )
 }
 
+function DeliveryChoice({
+  local,
+  onChange,
+}: {
+  local: boolean
+  onChange: (local: boolean) => void
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-[13px] font-bold tracking-wide text-gray-600">Delivery type</p>
+      <div role="radiogroup" aria-label="Delivery type" className="grid grid-cols-2 gap-1 rounded-xl bg-gray-100 p-1">
+        {(
+          [
+            ['Courier', false],
+            ['Local delivery', true],
+          ] as const
+        ).map(([label, next]) => {
+          const selected = local === next
+          return (
+            <button
+              key={label}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              onClick={() => onChange(next)}
+              className={`rounded-lg px-3 py-2.5 text-[13px] font-semibold ${
+                selected ? 'bg-ink text-brand-on-primary' : 'text-ink'
+              }`}
+            >
+              {label}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 function ReturnsChoice({
   value,
   onChange,
@@ -132,6 +174,7 @@ export default function ShopPoliciesPage() {
   const [deliveryOpen, setDeliveryOpen] = useState(false)
   const [returnsOpen, setReturnsOpen] = useState(false)
   const [notesOpen, setNotesOpen] = useState(false)
+  const [dineInOpen, setDineInOpen] = useState(false)
   const [hasPhysicalStore, setHasPhysicalStore] = useState(false)
   const [address, setAddress] = useState('')
   const [hours, setHours] = useState('')
@@ -148,8 +191,21 @@ export default function ShopPoliciesPage() {
   const [refundDays, setRefundDays] = useState('')
   const [returnNote, setReturnNote] = useState('')
   const [offerNote, setOfferNote] = useState('')
-  const [pickupNote, setPickupNote] = useState('')
   const [courierTracking, setCourierTracking] = useState(false)
+  const [pickupEnabled, setPickupEnabled] = useState(false)
+  const [dineInEnabled, setDineInEnabled] = useState(false)
+  const [localDeliveryEnabled, setLocalDeliveryEnabled] = useState(false)
+  const [storeLat, setStoreLat] = useState<number | null>(null)
+  const [storeLng, setStoreLng] = useState<number | null>(null)
+  const [localRadius, setLocalRadius] = useState('')
+  const [localFee, setLocalFee] = useState('')
+  const [localFreeAbove, setLocalFreeAbove] = useState('')
+  const [localNote, setLocalNote] = useState('')
+  const [tables, setTables] = useState<StoreTable[]>([])
+  const [addTablesOpen, setAddTablesOpen] = useState(false)
+  const [editingTable, setEditingTable] = useState<StoreTable | null>(null)
+  const [deletingTable, setDeletingTable] = useState<StoreTable | null>(null)
+  const [tableBusy, setTableBusy] = useState(false)
 
   useEffect(() => {
     if (!store) return
@@ -170,9 +226,56 @@ export default function ShopPoliciesPage() {
     setRefundDays(numField(p.refund_days_after_cancel))
     setReturnNote(p.return_note ?? '')
     setOfferNote(p.current_offer_note ?? '')
-    setPickupNote(p.pickup_note ?? '')
     setCourierTracking(p.courier_tracking)
+    setPickupEnabled(p.pickup_enabled)
+    setDineInEnabled(p.dine_in_enabled)
+    setLocalDeliveryEnabled(p.local_delivery_enabled)
+    setStoreLat(p.store_lat)
+    setStoreLng(p.store_lng)
+    setLocalRadius(numField(p.local_delivery_radius_km))
+    setLocalFee(numField(p.local_delivery_fee))
+    setLocalFreeAbove(numField(p.local_free_delivery_above))
+    setLocalNote(p.local_delivery_note ?? '')
   }, [store])
+
+  useEffect(() => {
+    if (!store?.id) return
+    void fetchTables(store.id)
+      .then(setTables)
+      .catch(() => setTables([]))
+  }, [store?.id])
+
+  const replaceTable = (next: StoreTable) =>
+    setTables((current) => current.map((row) => (row.id === next.id ? next : row)))
+
+  const confirmDeleteTable = async () => {
+    if (!store?.id || !deletingTable) return
+    setTableBusy(true)
+    setError(null)
+    try {
+      await deleteTable(store.id, deletingTable.id)
+      setTables((current) => current.filter((row) => row.id !== deletingTable.id))
+      setDeletingTable(null)
+    } catch (e) {
+      setError(getErrorMessage(e, 'Could not delete table'))
+      setDeletingTable(null)
+    } finally {
+      setTableBusy(false)
+    }
+  }
+
+  const toggleTable = async (table: StoreTable, isActive: boolean) => {
+    if (!store?.id) return
+    setTableBusy(true)
+    setError(null)
+    try {
+      replaceTable(await updateTable(store.id, table.id, { is_active: isActive }))
+    } catch (e) {
+      setError(getErrorMessage(e, 'Could not update table'))
+    } finally {
+      setTableBusy(false)
+    }
+  }
 
   const savedKey = useMemo(() => {
     if (!store) return ''
@@ -194,8 +297,16 @@ export default function ShopPoliciesPage() {
       refundDays: numField(p.refund_days_after_cancel),
       returnNote: p.return_note ?? '',
       offerNote: p.current_offer_note ?? '',
-      pickupNote: p.pickup_note ?? '',
       courierTracking: p.courier_tracking,
+      pickupEnabled: p.pickup_enabled,
+      dineInEnabled: p.dine_in_enabled,
+      localDeliveryEnabled: p.local_delivery_enabled,
+      storeLat: p.store_lat,
+      storeLng: p.store_lng,
+      localRadius: numField(p.local_delivery_radius_km),
+      localFee: numField(p.local_delivery_fee),
+      localFreeAbove: numField(p.local_free_delivery_above),
+      localNote: p.local_delivery_note ?? '',
     })
   }, [store])
 
@@ -219,8 +330,16 @@ export default function ShopPoliciesPage() {
         refundDays,
         returnNote,
         offerNote,
-        pickupNote,
         courierTracking,
+        pickupEnabled,
+        dineInEnabled,
+        localDeliveryEnabled,
+        storeLat,
+        storeLng,
+        localRadius,
+        localFee,
+        localFreeAbove,
+        localNote,
       })
 
   const feeNumber = Number(deliveryFee)
@@ -232,15 +351,37 @@ export default function ShopPoliciesPage() {
     ],
     hasPhysicalStore ? 'Physical shop' : 'Online only',
   )
-  const deliverySummary = joinSummary(
+  const localFeeNumber = Number(localFee)
+  const deliverySummary = localDeliveryEnabled
+    ? joinSummary(
+        [
+          'Local delivery',
+          localFee.trim() && Number.isFinite(localFeeNumber)
+            ? `${formatMoney(localFeeNumber, store?.currency)} fee`
+            : false,
+        ],
+        'Local delivery',
+      )
+    : joinSummary(
+        [
+          'Courier',
+          defaultDays.trim() ? `${defaultDays.trim()} days` : false,
+          deliveryFee.trim() && Number.isFinite(feeNumber)
+            ? `${formatMoney(feeNumber, store?.currency)} fee`
+            : false,
+          courierTracking ? 'Courier tracking on' : false,
+        ],
+        'Courier',
+      )
+  const activeTableCount = tables.filter((table) => table.is_active).length
+  const dineInSummary = joinSummary(
     [
-      defaultDays.trim() ? `${defaultDays.trim()} days` : false,
-      deliveryFee.trim() && Number.isFinite(feeNumber)
-        ? `${formatMoney(feeNumber, store?.currency)} fee`
+      dineInEnabled ? 'Dine-in on' : false,
+      dineInEnabled && activeTableCount > 0
+        ? `${activeTableCount} ${activeTableCount === 1 ? 'table' : 'tables'}`
         : false,
-      courierTracking ? 'Courier tracking on' : false,
     ],
-    'Not set',
+    'Dine-in off',
   )
   const returnsSummary = joinSummary(
     [
@@ -250,15 +391,14 @@ export default function ShopPoliciesPage() {
     ],
     'Not set',
   )
-  const notesSummary = joinSummary(
-    [offerNote.trim() ? 'Offer set' : false, pickupNote.trim() ? 'Pickup note set' : false],
-    'None',
-  )
+  const notesSummary = offerNote.trim() ? 'Offer set' : 'None'
 
   const save = useCallback(async (): Promise<boolean> => {
     if (!store?.id) return false
     setSaving(true)
     setError(null)
+    // Pickup and dine-in notes are no longer editable here; keep whatever is stored.
+    const stored = parseShopPolicies(store.shop_policies ?? EMPTY_SHOP_POLICIES)
     try {
       await updateMyStore(store.id, {
         shop_policies: parseShopPolicies({
@@ -269,8 +409,8 @@ export default function ShopPoliciesPage() {
           default_delivery_business_days: defaultDays,
           delivery_fee: deliveryFee,
           free_delivery_above: freeAbove,
-          same_day_delivery: sameDay,
-          next_day_delivery: nextDay,
+          same_day_delivery: stored.same_day_delivery,
+          next_day_delivery: stored.next_day_delivery,
           service_area: serviceArea,
           return_days: returnDays,
           returns_allowed: returnsAllowed,
@@ -278,8 +418,18 @@ export default function ShopPoliciesPage() {
           refund_days_after_cancel: refundDays,
           return_note: returnNote,
           current_offer_note: offerNote,
-          pickup_note: pickupNote,
+          pickup_note: stored.pickup_note,
           courier_tracking: courierTracking,
+          pickup_enabled: pickupEnabled,
+          dine_in_enabled: dineInEnabled,
+          dine_in_note: stored.dine_in_note,
+          local_delivery_enabled: localDeliveryEnabled,
+          store_lat: storeLat,
+          store_lng: storeLng,
+          local_delivery_radius_km: localRadius,
+          local_delivery_fee: localFee,
+          local_free_delivery_above: localFreeAbove,
+          local_delivery_note: stored.local_delivery_note,
         }),
       })
       await refreshStore()
@@ -303,7 +453,6 @@ export default function ShopPoliciesPage() {
     hours,
     nextDay,
     offerNote,
-    pickupNote,
     refreshStore,
     refundDays,
     returnDays,
@@ -312,6 +461,16 @@ export default function ShopPoliciesPage() {
     sameDay,
     serviceArea,
     store?.id,
+    store?.shop_policies,
+    pickupEnabled,
+    dineInEnabled,
+    localDeliveryEnabled,
+    storeLat,
+    storeLng,
+    localRadius,
+    localFee,
+    localFreeAbove,
+    localNote,
   ])
 
   const { requestBack, dialog } = useUnsavedChangesExit({
@@ -373,52 +532,170 @@ export default function ShopPoliciesPage() {
           open={deliveryOpen}
           onToggle={() => setDeliveryOpen((open) => !open)}
         >
+          <DeliveryChoice local={localDeliveryEnabled} onChange={setLocalDeliveryEnabled} />
+          {localDeliveryEnabled ? (
+            <>
+              <Input
+                label="Local delivery radius (km)"
+                value={localRadius}
+                onChange={(e) => setLocalRadius(e.target.value)}
+                inputMode="decimal"
+                placeholder="e.g. 8"
+              />
+              <Input
+                label={`Local delivery fee (${store?.currency ?? 'INR'})`}
+                value={localFee}
+                onChange={(e) => setLocalFee(e.target.value)}
+                inputMode="decimal"
+              />
+              <Input
+                label={`Free local delivery above (${store?.currency ?? 'INR'})`}
+                value={localFreeAbove}
+                onChange={(e) => setLocalFreeAbove(e.target.value)}
+                inputMode="decimal"
+              />
+              <div className="flex flex-col gap-2">
+                <p className="text-[13px] font-bold tracking-wide text-gray-600">Shop map pin</p>
+                <MapPinPicker
+                  lat={storeLat}
+                  lng={storeLng}
+                  radiusKm={
+                    localRadius.trim() && Number.isFinite(Number(localRadius)) && Number(localRadius) > 0
+                      ? Number(localRadius)
+                      : null
+                  }
+                  onChange={(lat, lng) => {
+                    setStoreLat(lat)
+                    setStoreLng(lng)
+                  }}
+                />
+              </div>
+            </>
+          ) : (
+            <>
+              <SwitchGroup>
+                <SwitchRow>
+                  <ToggleRow
+                    label="Courier tracking"
+                    value={courierTracking}
+                    onValueChange={setCourierTracking}
+                  />
+                </SwitchRow>
+                <div className="border-t border-gray-200 px-3 py-3">
+                  <p className="text-[13px] leading-5 text-gray-500">
+                    Promised date and delay note always show on an order. Courier and tracking appear
+                    when Courier tracking is on.
+                  </p>
+                </div>
+              </SwitchGroup>
+              <Input
+                label="Default delivery (business days)"
+                value={defaultDays}
+                onChange={(e) => setDefaultDays(e.target.value)}
+                inputMode="numeric"
+                placeholder="e.g. 2"
+              />
+              <Input
+                label={`Delivery fee (${store?.currency ?? 'INR'})`}
+                value={deliveryFee}
+                onChange={(e) => setDeliveryFee(e.target.value)}
+                inputMode="decimal"
+              />
+              <Input
+                label={`Free delivery above (${store?.currency ?? 'INR'})`}
+                value={freeAbove}
+                onChange={(e) => setFreeAbove(e.target.value)}
+                inputMode="decimal"
+              />
+              <Input
+                label="Service area"
+                value={serviceArea}
+                onChange={(e) => setServiceArea(e.target.value)}
+                placeholder="Kerala"
+              />
+            </>
+          )}
+        </SectionCard>
+
+        <section className="overflow-hidden rounded-2xl border border-gray-300 bg-surface px-4 py-4">
+          <ToggleRow
+            label="Pickup"
+            value={pickupEnabled}
+            onValueChange={setPickupEnabled}
+          />
+        </section>
+
+        <SectionCard
+          title="Dine-in"
+          summary={dineInSummary}
+          open={dineInOpen}
+          onToggle={() => setDineInOpen((open) => !open)}
+        >
           <SwitchGroup>
             <SwitchRow>
               <ToggleRow
-                label="Courier tracking"
-                value={courierTracking}
-                onValueChange={setCourierTracking}
+                label="Dine-in"
+                value={dineInEnabled}
+                onValueChange={setDineInEnabled}
               />
             </SwitchRow>
-            <div className="border-t border-gray-200 px-3 py-3">
-              <p className="text-[13px] leading-5 text-gray-500">
-                Promised date and delay note always show on an order. Courier and tracking appear
-                when Courier tracking is on.
-              </p>
-            </div>
-            <SwitchRow divided>
-              <ToggleRow label="Same-day delivery" value={sameDay} onValueChange={setSameDay} />
-            </SwitchRow>
-            <SwitchRow divided>
-              <ToggleRow label="Next-day delivery" value={nextDay} onValueChange={setNextDay} />
-            </SwitchRow>
           </SwitchGroup>
-          <Input
-            label="Default delivery (business days)"
-            value={defaultDays}
-            onChange={(e) => setDefaultDays(e.target.value)}
-            inputMode="numeric"
-            placeholder="e.g. 2"
-          />
-          <Input
-            label={`Delivery fee (${store?.currency ?? 'INR'})`}
-            value={deliveryFee}
-            onChange={(e) => setDeliveryFee(e.target.value)}
-            inputMode="decimal"
-          />
-          <Input
-            label={`Free delivery above (${store?.currency ?? 'INR'})`}
-            value={freeAbove}
-            onChange={(e) => setFreeAbove(e.target.value)}
-            inputMode="decimal"
-          />
-          <Input
-            label="Service area"
-            value={serviceArea}
-            onChange={(e) => setServiceArea(e.target.value)}
-            placeholder="Kerala"
-          />
+          {dineInEnabled ? (
+            <div className="flex flex-col gap-3">
+              <p className="text-[13px] font-bold tracking-wide text-gray-600">Tables</p>
+              {tables.length > 0 ? (
+                <SwitchGroup>
+                  {tables.map((table, index) => (
+                    <SwitchRow key={table.id} divided={index > 0}>
+                      <div className="flex items-center gap-4">
+                        <p
+                          className={`min-w-0 flex-1 truncate text-[15px] font-medium ${
+                            table.is_active ? 'text-ink' : 'text-gray-400'
+                          }`}
+                        >
+                          {table.name}
+                        </p>
+                        <button
+                          type="button"
+                          aria-label={`Delete ${table.name}`}
+                          className="text-[#E11D48]"
+                          disabled={tableBusy}
+                          onClick={() => setDeletingTable(table)}
+                        >
+                          <MenuIcon name="trash-o" className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Edit ${table.name}`}
+                          className="text-[13px] font-semibold text-ink"
+                          onClick={() => setEditingTable(table)}
+                        >
+                          Edit
+                        </button>
+                        <Switch
+                          value={table.is_active}
+                          disabled={tableBusy}
+                          onValueChange={(next) => void toggleTable(table, next)}
+                          aria-label={`Table ${table.name}`}
+                          onTrack="primary"
+                        />
+                      </div>
+                    </SwitchRow>
+                  ))}
+                </SwitchGroup>
+              ) : (
+                <p className="text-[13px] leading-5 text-gray-500">
+                  No tables yet. Dine-in orders are placed without a table.
+                </p>
+              )}
+              <Button
+                label="Add tables"
+                variant="outline"
+                disabled={!store?.id}
+                onClick={() => setAddTablesOpen(true)}
+              />
+            </div>
+          ) : null}
         </SectionCard>
 
         <SectionCard
@@ -470,12 +747,6 @@ export default function ShopPoliciesPage() {
             placeholder="Leave blank if none"
             multiline
           />
-          <Input
-            label="Pickup note"
-            value={pickupNote}
-            onChange={(e) => setPickupNote(e.target.value)}
-            multiline
-          />
         </SectionCard>
       </div>
       <div className="sticky bottom-0 border-t border-gray-200 bg-surface px-5 py-3">
@@ -486,6 +757,41 @@ export default function ShopPoliciesPage() {
         />
       </div>
       {dialog}
+      <ConfirmDialog
+        open={Boolean(deletingTable)}
+        title="Delete table?"
+        message={
+          deletingTable
+            ? `Delete ${deletingTable.name}? Past orders stay, and this table is removed from dine-in.`
+            : ''
+        }
+        confirmLabel="Delete"
+        tone="danger"
+        loading={tableBusy}
+        onCancel={() => {
+          if (!tableBusy) setDeletingTable(null)
+        }}
+        onConfirm={() => void confirmDeleteTable()}
+      />
+      {store?.id ? (
+        <AddTablesModal
+          open={addTablesOpen}
+          storeId={store.id}
+          tables={tables}
+          onClose={() => setAddTablesOpen(false)}
+          onAdded={(added) => setTables((current) => [...current, ...added])}
+        />
+      ) : null}
+      {store?.id && editingTable ? (
+        <RenameTableModal
+          key={editingTable.id}
+          storeId={store.id}
+          table={editingTable}
+          tables={tables}
+          onClose={() => setEditingTable(null)}
+          onRenamed={replaceTable}
+        />
+      ) : null}
     </main>
   )
 }

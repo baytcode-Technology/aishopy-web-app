@@ -166,9 +166,9 @@ export function ProductVariantOptionsManager({
               <button
                 type="button"
                 onClick={() => addValue(opt.id)}
-                className="flex items-center gap-1.5 text-xs font-semibold text-ink"
+                className="flex items-center gap-1.5 text-[13px] font-bold text-brand-green"
               >
-                <span className="text-brand-primary">+</span> Add value
+                <span>+</span> Add value
               </button>
             </div>
           ))}

@@ -10,6 +10,7 @@ import { ProductListSkeleton } from '@/components/ui/Skeleton'
 import { fetchCategories } from '@/core/api/categories'
 import { fetchProducts } from '@/core/api/products'
 import { getErrorMessage } from '@/core/lib/api-error'
+import { isProductFullySoldOut } from '@/core/lib/product-inventory'
 import { getProductStatus } from '@/core/lib/product-status'
 import type { Category } from '@/core/types/category'
 import type { Product, ProductStatus } from '@/core/types/product'
@@ -17,13 +18,14 @@ import { useStore } from '@/providers/store-provider'
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-type StatusFilter = 'all' | ProductStatus
+type StatusFilter = 'all' | ProductStatus | 'sold_out'
 
 const STATUS_TABS: { key: StatusFilter; label: string }[] = [
   { key: 'all', label: 'All' },
   { key: 'active', label: 'Active' },
   { key: 'draft', label: 'Draft' },
   { key: 'unlisted', label: 'Unlisted' },
+  { key: 'sold_out', label: 'Sold out' },
 ]
 
 export default function ProductsPage() {
@@ -76,7 +78,11 @@ export default function ProductsPage() {
     const q = search.trim().toLowerCase()
     return products.filter((product) => {
       const matchesSearch = !q || product.name.toLowerCase().includes(q)
-      const matchesStatus = statusFilter === 'all' || getProductStatus(product) === statusFilter
+      const matchesStatus =
+        statusFilter === 'all' ||
+        (statusFilter === 'sold_out'
+          ? isProductFullySoldOut(product)
+          : getProductStatus(product) === statusFilter)
       return matchesSearch && matchesStatus
     })
   }, [products, search, statusFilter])
@@ -138,8 +144,14 @@ export default function ProductsPage() {
         <div>
           {listHeader}
           <div className="px-7 pb-28 pt-10 text-center">
-            <p className="text-base font-semibold text-ink">No matches</p>
-            <p className="mt-2 text-sm text-gray-500">Try a different search or status filter.</p>
+            <p className="text-base font-semibold text-ink">
+              {statusFilter === 'sold_out' ? 'No sold out products' : 'No matches'}
+            </p>
+            <p className="mt-2 text-sm text-gray-500">
+              {statusFilter === 'sold_out'
+                ? 'Sold out items will show here.'
+                : 'Try a different search or status filter.'}
+            </p>
           </div>
         </div>
       ) : (
@@ -148,7 +160,14 @@ export default function ProductsPage() {
           <ul className="px-5">
             {filtered.map((product) => (
               <li key={product.id}>
-                <ProductListRow product={product} />
+                <ProductListRow
+                  product={product}
+                  onUpdated={(updated) => {
+                    setProducts((prev) =>
+                      prev.map((item) => (item.id === updated.id ? { ...item, ...updated } : item)),
+                    )
+                  }}
+                />
               </li>
             ))}
           </ul>

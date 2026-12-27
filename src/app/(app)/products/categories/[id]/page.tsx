@@ -14,19 +14,21 @@ import { CategoryDetailSkeleton } from '@/components/ui/Skeleton'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Input } from '@/components/ui/Input'
 import { Modal } from '@/components/ui/Modal'
+import { Switch } from '@/components/ui/Switch'
 import {
   deleteCategory,
   fetchCategories,
   syncCategoryProducts,
   updateCategory,
 } from '@/core/api/categories'
-import { fetchProducts } from '@/core/api/products'
+import { fetchProducts, setProductsSoldOut } from '@/core/api/products'
 import { getErrorMessage } from '@/core/lib/api-error'
 import {
   getAttachableCategories,
   getCategoryBreadcrumb,
   getDirectChildren,
 } from '@/core/lib/category-tree'
+import { isProductFullySoldOut } from '@/core/lib/product-inventory'
 import { PRODUCT_STATUS_THEME } from '@/core/lib/product-status'
 import type { Category } from '@/core/types/category'
 import type { Product } from '@/core/types/product'
@@ -61,6 +63,8 @@ export default function CategoryDetailPage() {
   const [productsOpen, setProductsOpen] = useState(true)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [soldOutConfirm, setSoldOutConfirm] = useState<boolean | null>(null)
+  const [soldOutSaving, setSoldOutSaving] = useState(false)
 
   const loadData = useCallback(async () => {
     if (!store?.id || !Number.isFinite(categoryId)) return
@@ -114,6 +118,33 @@ export default function CategoryDetailPage() {
     () => (Number.isFinite(categoryId) ? getAttachableCategories(categoryId, categories) : []),
     [categoryId, categories],
   )
+
+  const allSoldOut = products.length > 0 && products.every(isProductFullySoldOut)
+
+  const applyCategorySoldOut = async () => {
+    if (soldOutConfirm == null || products.length === 0) return
+    setSoldOutSaving(true)
+    setError(null)
+    try {
+      const updated = await setProductsSoldOut(
+        products.map((product) => product.id),
+        soldOutConfirm,
+      )
+      const byId = new Map(updated.map((product) => [product.id, product]))
+      setProducts((prev) =>
+        prev.map((item) => {
+          const next = byId.get(item.id)
+          return next ? { ...item, ...next } : item
+        }),
+      )
+      setNotice(soldOutConfirm ? 'All products marked sold out' : 'All products available again')
+      setSoldOutConfirm(null)
+    } catch (e) {
+      setError(getErrorMessage(e, 'Could not update sold out'))
+    } finally {
+      setSoldOutSaving(false)
+    }
+  }
 
   const onMessage = (type: 'ok' | 'err', text: string) => {
     if (type === 'ok') {
@@ -367,7 +398,33 @@ export default function CategoryDetailPage() {
               {products.length === 0 ? (
                 <p className="py-3 text-sm text-gray-500">No products assigned.</p>
               ) : (
-                products.map((product) => <ProductListRow key={product.id} product={product} />)
+                <>
+                  <div className="flex items-center justify-between border-b border-gray-200 py-3">
+                    <div className="min-w-0 pr-3">
+                      <p className="text-[13px] font-semibold text-ink">Sold out all</p>
+                      <p className="mt-0.5 text-[11px] leading-4 text-gray-500">
+                        Marks every product in this category sold out, or makes them available again.
+                      </p>
+                    </div>
+                    <Switch
+                      value={allSoldOut}
+                      disabled={soldOutSaving}
+                      aria-label="Sold out all products in this category"
+                      onValueChange={(next) => setSoldOutConfirm(next)}
+                    />
+                  </div>
+                  {products.map((product) => (
+                    <ProductListRow
+                      key={product.id}
+                      product={product}
+                      onUpdated={(updated) => {
+                        setProducts((prev) =>
+                          prev.map((item) => (item.id === updated.id ? { ...item, ...updated } : item)),
+                        )
+                      }}
+                    />
+                  ))}
+                </>
               )}
             </div>
           ) : null}
@@ -423,6 +480,23 @@ export default function CategoryDetailPage() {
           if (!deleting) setDeleteOpen(false)
         }}
         onConfirm={() => void runDelete()}
+      />
+
+      <ConfirmDialog
+        open={soldOutConfirm != null}
+        title={soldOutConfirm ? 'Sold out all products' : 'Make all products available'}
+        message={
+          soldOutConfirm
+            ? `Mark all ${products.length} products in "${category.name}" as sold out?`
+            : `Make all ${products.length} products in "${category.name}" available again?`
+        }
+        confirmLabel={soldOutConfirm ? 'Sold out all' : 'Make available'}
+        confirmVariant="primary"
+        loading={soldOutSaving}
+        onCancel={() => {
+          if (!soldOutSaving) setSoldOutConfirm(null)
+        }}
+        onConfirm={() => void applyCategorySoldOut()}
       />
 
       <Modal

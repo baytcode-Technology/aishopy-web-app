@@ -91,7 +91,8 @@ export function VariantEditModal({
   }
 
   const save = async () => {
-    const stock = Number(stockDraft)
+    const parsedStock = Number(stockDraft)
+    const stock = Number.isFinite(parsedStock) ? parsedStock : 0
     if (mode === 'add' && !nameDraft.trim()) {
       setLocalError('Variant name is required')
       return
@@ -103,7 +104,11 @@ export function VariantEditModal({
       setLocalError('Enter a valid price')
       return
     }
-    if (!Number.isFinite(stock) || !Number.isInteger(stock) || stock < 0) {
+    if (
+      product.track_inventory &&
+      !markAsNonInventory &&
+      (!Number.isFinite(stock) || !Number.isInteger(stock) || stock < 0)
+    ) {
       setLocalError('Enter a valid stock quantity')
       return
     }
@@ -227,13 +232,15 @@ export function VariantEditModal({
           </div>
         </Field>
 
-        <Input
-          label="Stock"
-          value={stockDraft}
-          onChange={(e) => setStockDraft(e.target.value)}
-          inputMode="numeric"
-          disabled={saving}
-        />
+        {product.track_inventory && !markAsNonInventory ? (
+          <Input
+            label="Stock"
+            value={stockDraft}
+            onChange={(e) => setStockDraft(e.target.value)}
+            inputMode="numeric"
+            disabled={saving}
+          />
+        ) : null}
         <Input
           label="SKU"
           value={skuDraft}

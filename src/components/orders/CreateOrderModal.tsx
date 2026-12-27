@@ -4,34 +4,42 @@ import { OrderCartLine } from '@/components/orders/order-create/OrderCartLine'
 import { OrderCustomerPickerModal } from '@/components/orders/order-create/OrderCustomerPickerModal'
 import { OrderProductPickerBody } from '@/components/orders/order-create/OrderProductPickerBody'
 import { OrderVariantPickerBody } from '@/components/orders/order-create/OrderVariantPickerBody'
+import { TablePicker } from '@/components/orders/order-create/TablePicker'
 import {
   cartLineKey,
   type CartLine,
   unitPrice,
 } from '@/components/orders/order-create/types'
+import { MapPinPicker } from '@/components/store/MapPinPicker'
 import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
 import { Modal } from '@/components/ui/Modal'
 import { createOrder } from '@/core/api/orders'
 import { fetchProduct, fetchProducts } from '@/core/api/products'
+import { fetchTables, type StoreTable } from '@/core/api/tables'
 import { getErrorMessage } from '@/core/lib/api-error'
 import { customerDisplayName, customerDisplayPhone } from '@/core/lib/customer-display'
 import { formatMoney } from '@/core/lib/format-money'
 import { getProductStatus } from '@/core/lib/product-status'
 import type { Customer } from '@/core/types/customer'
 import type { Product, ProductVariant } from '@/core/types/product'
+import type { ShopPolicies } from '@/core/types/shop-policies'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 type Props = {
   open: boolean
   storeId: number
   currency?: string
+  policies?: ShopPolicies | null
   onClose: () => void
   onCreated: () => void
 }
 
-type OrderModalStep = 'cart' | 'products' | 'variants'
+type OrderModalStep = 'cart' | 'products' | 'variants' | 'fulfillment' | 'details'
+/** `direct` is the plain POS checkout used when a store has no order types turned on. */
+type FulfillmentChoice = 'direct' | 'dine_in' | 'pickup' | 'local_delivery' | 'courier'
 
-export function CreateOrderModal({ open, storeId, currency, onClose, onCreated }: Props) {
+export function CreateOrderModal({ open, storeId, currency, policies, onClose, onCreated }: Props) {
   const [products, setProducts] = useState<Product[]>([])
   const [productsLoading, setProductsLoading] = useState(false)
   const [cart, setCart] = useState<CartLine[]>([])
@@ -44,6 +52,27 @@ export function CreateOrderModal({ open, storeId, currency, onClose, onCreated }
   const [pendingProduct, setPendingProduct] = useState<Product | null>(null)
   const [pendingVariants, setPendingVariants] = useState<ProductVariant[]>([])
   const [variantsLoading, setVariantsLoading] = useState(false)
+  const [fulfillment, setFulfillment] = useState<FulfillmentChoice>('direct')
+  const [tables, setTables] = useState<StoreTable[]>([])
+  const [tablesReady, setTablesReady] = useState(false)
+  const [tableId, setTableId] = useState<number | null>(null)
+  const [guestName, setGuestName] = useState('')
+  const [guestPhone, setGuestPhone] = useState('')
+  const [landmark, setLandmark] = useState('')
+  const [pinLat, setPinLat] = useState<number | null>(null)
+  const [pinLng, setPinLng] = useState<number | null>(null)
+  const [courierAddress, setCourierAddress] = useState('')
+  const [courierCity, setCourierCity] = useState('')
+  const [courierDistrict, setCourierDistrict] = useState('')
+  const [courierState, setCourierState] = useState('')
+  const [courierPostcode, setCourierPostcode] = useState('')
+
+  const extraModes = Boolean(
+    policies?.dine_in_enabled || policies?.pickup_enabled || policies?.local_delivery_enabled,
+  )
+  const deliveryChoice: FulfillmentChoice = policies?.local_delivery_enabled
+    ? 'local_delivery'
+    : 'courier'
 
   useEffect(() => {
     if (!open || !storeId) return
@@ -54,7 +83,17 @@ export function CreateOrderModal({ open, storeId, currency, onClose, onCreated }
       )
       .catch((e) => setNotice(getErrorMessage(e, 'Could not load products')))
       .finally(() => setProductsLoading(false))
-  }, [open, storeId])
+    if (policies?.dine_in_enabled) {
+      setTablesReady(false)
+      void fetchTables(storeId)
+        .then((rows) => setTables(rows.filter((table) => table.is_active)))
+        .catch(() => setTables([]))
+        .finally(() => setTablesReady(true))
+    } else {
+      setTables([])
+      setTablesReady(true)
+    }
+  }, [open, storeId, policies?.dine_in_enabled])
 
   const reset = useCallback(() => {
     setCart([])
@@ -65,6 +104,18 @@ export function CreateOrderModal({ open, storeId, currency, onClose, onCreated }
     setPendingVariants([])
     setVariantsLoading(false)
     setNotice(null)
+    setFulfillment('direct')
+    setTableId(null)
+    setGuestName('')
+    setGuestPhone('')
+    setLandmark('')
+    setPinLat(null)
+    setPinLng(null)
+    setCourierAddress('')
+    setCourierCity('')
+    setCourierDistrict('')
+    setCourierState('')
+    setCourierPostcode('')
   }, [])
 
   const handleClose = () => {
@@ -80,6 +131,14 @@ export function CreateOrderModal({ open, storeId, currency, onClose, onCreated }
       return
     }
     if (step === 'products') {
+      setStep('cart')
+      return
+    }
+    if (step === 'details') {
+      setStep('fulfillment')
+      return
+    }
+    if (step === 'fulfillment') {
       setStep('cart')
       return
     }
@@ -149,7 +208,7 @@ export function CreateOrderModal({ open, storeId, currency, onClose, onCreated }
   const taxAmount = 0
   const total = subtotal
 
-  const handleCheckout = async () => {
+  const submitOrder = async (choice: FulfillmentChoice) => {
     if (cart.length === 0) {
       setNotice('Add at least one item')
       return
@@ -161,8 +220,32 @@ export function CreateOrderModal({ open, storeId, currency, onClose, onCreated }
       ...(l.variantId ? { variant_id: l.variantId } : {}),
     }))
 
-    const phone = customer ? customerDisplayPhone(customer) : null
-    const name = customer?.name?.trim()
+    const phone = (guestPhone || (customer ? customerDisplayPhone(customer) : '') || '').replace(/\D/g, '')
+    const name = guestName.trim() || customer?.name?.trim() || ''
+
+    if ((choice === 'local_delivery' || choice === 'courier') && !name) {
+      setNotice('Name is required')
+      return
+    }
+    if ((choice === 'local_delivery' || choice === 'courier') && phone.length < 8) {
+      setNotice('Phone number is required')
+      return
+    }
+    if (choice === 'pickup' && phone.length > 0 && phone.length < 8) {
+      setNotice('Enter a valid phone number or leave it blank')
+      return
+    }
+    if (choice === 'local_delivery' && (!landmark.trim() || pinLat == null || pinLng == null)) {
+      setNotice('Landmark and map pin are required')
+      return
+    }
+    if (
+      choice === 'courier' &&
+      (!courierAddress.trim() || !courierCity.trim() || !courierDistrict.trim() || !courierState.trim() || courierPostcode.trim().length < 6)
+    ) {
+      setNotice('Enter the full delivery address')
+      return
+    }
 
     setCheckoutLoading(true)
     setNotice(null)
@@ -172,17 +255,27 @@ export function CreateOrderModal({ open, storeId, currency, onClose, onCreated }
         items,
         payment_method: 'cod',
         offline: true,
+        ...(choice !== 'direct' ? { fulfillment_type: choice } : {}),
+        ...(choice === 'dine_in' && tableId ? { table_id: tableId } : {}),
         ...(customer ? { customer_id: customer.id } : {}),
-        ...(phone && phone.length >= 8 ? { whatsapp_number: phone } : {}),
+        ...(phone.length >= 8 ? { whatsapp_number: phone } : {}),
         ...(name ? { name } : {}),
-        ...(name || phone
-          ? {
-              shipping_address: {
-                ...(name ? { name } : {}),
-                ...(phone ? { phone_number: phone, whatsapp_number: phone } : {}),
-              },
-            }
-          : {}),
+        shipping_address: {
+          ...(name ? { name } : {}),
+          ...(phone ? { phone_number: phone, whatsapp_number: phone } : {}),
+          ...(choice === 'local_delivery'
+            ? { landmark: landmark.trim(), lat: pinLat ?? undefined, lng: pinLng ?? undefined }
+            : {}),
+          ...(choice === 'courier'
+            ? {
+                address: courierAddress.trim(),
+                city: courierCity.trim(),
+                district: courierDistrict.trim(),
+                state: courierState.trim(),
+                postcode: courierPostcode.trim(),
+              }
+            : {}),
+        },
       })
       reset()
       onCreated()
@@ -194,9 +287,35 @@ export function CreateOrderModal({ open, storeId, currency, onClose, onCreated }
     }
   }
 
+  const handleCheckout = async () => {
+    if (cart.length === 0) {
+      setNotice('Add at least one item')
+      return
+    }
+    if (extraModes) {
+      setStep('fulfillment')
+      return
+    }
+    await submitOrder('direct')
+  }
+
   const modalTitle =
-    step === 'cart' ? 'Create order' : step === 'products' ? 'Products' : (pendingProduct?.name ?? 'Choose variant')
+    step === 'cart'
+      ? 'Create order'
+      : step === 'products'
+        ? 'Products'
+        : step === 'fulfillment'
+          ? 'Order type'
+          : step === 'details'
+            ? 'Order details'
+            : (pendingProduct?.name ?? 'Choose variant')
   const modalSubtitle = step === 'variants' ? 'Select a variant to add' : undefined
+
+  const modeButtons: Array<{ id: FulfillmentChoice; label: string; show: boolean }> = [
+    { id: 'dine_in', label: 'Dine-in', show: Boolean(policies?.dine_in_enabled) },
+    { id: 'pickup', label: 'Pickup', show: Boolean(policies?.pickup_enabled) },
+    { id: deliveryChoice, label: 'Delivery', show: extraModes },
+  ]
 
   return (
     <>
@@ -214,6 +333,16 @@ export function CreateOrderModal({ open, storeId, currency, onClose, onCreated }
                 loading={checkoutLoading}
                 disabled={cart.length === 0}
                 onClick={() => void handleCheckout()}
+                className="border-ink bg-ink"
+              />
+            </div>
+          ) : step === 'details' ? (
+            <div className="flex flex-col gap-2">
+              {notice ? <p className="text-center text-[13px] font-medium text-[#E11D48]">{notice}</p> : null}
+              <Button
+                label={`Place order · ${formatMoney(total, currency)}`}
+                loading={checkoutLoading}
+                onClick={() => void submitOrder(fulfillment)}
                 className="border-ink bg-ink"
               />
             </div>
@@ -316,6 +445,102 @@ export function CreateOrderModal({ open, storeId, currency, onClose, onCreated }
               if (pendingProduct) addToCart(pendingProduct, variant)
             }}
           />
+        ) : null}
+
+        {step === 'fulfillment' ? (
+          <div className="flex flex-col gap-2">
+            {notice ? <p className="text-center text-[13px] font-medium text-[#E11D48]">{notice}</p> : null}
+            {modeButtons
+              .filter((mode) => mode.show)
+              .map((mode) => (
+                <button
+                  key={mode.id}
+                  type="button"
+                  className="rounded-2xl border border-gray-200 px-4 py-3 text-left text-[15px] font-semibold text-ink"
+                  onClick={() => {
+                    setFulfillment(mode.id)
+                    setNotice(null)
+                    if (mode.id === 'dine_in') {
+                      if (!tablesReady) {
+                        setNotice('Loading tables')
+                        return
+                      }
+                      if (tables.length === 0) {
+                        void submitOrder('dine_in')
+                        return
+                      }
+                    }
+                    setGuestName(customer?.name?.trim() ?? '')
+                    setGuestPhone(customer ? customerDisplayPhone(customer) ?? '' : '')
+                    setStep('details')
+                  }}
+                >
+                  {mode.label}
+                </button>
+              ))}
+          </div>
+        ) : null}
+
+        {step === 'details' ? (
+          <div className="flex flex-col gap-3">
+            {fulfillment === 'dine_in' ? (
+              <TablePicker tables={tables} tableId={tableId} onChange={setTableId} />
+            ) : null}
+
+            {fulfillment !== 'dine_in' ? (
+              <>
+                <Input
+                  label={fulfillment === 'pickup' ? 'Name (optional)' : 'Name'}
+                  value={guestName}
+                  onChange={(e) => setGuestName(e.target.value)}
+                />
+                <Input
+                  label={
+                    fulfillment === 'local_delivery'
+                      ? 'WhatsApp number'
+                      : fulfillment === 'pickup'
+                        ? 'Phone number (optional)'
+                        : 'Phone number'
+                  }
+                  value={guestPhone}
+                  onChange={(e) => setGuestPhone(e.target.value)}
+                  inputMode="tel"
+                />
+              </>
+            ) : null}
+
+            {fulfillment === 'local_delivery' ? (
+              <>
+                <Input label="Landmark" value={landmark} onChange={(e) => setLandmark(e.target.value)} />
+                <MapPinPicker
+                  lat={pinLat}
+                  lng={pinLng}
+                  areaLat={policies?.store_lat ?? null}
+                  areaLng={policies?.store_lng ?? null}
+                  radiusKm={policies?.local_delivery_radius_km ?? null}
+                  onChange={(lat, lng) => {
+                    setPinLat(lat)
+                    setPinLng(lng)
+                  }}
+                />
+              </>
+            ) : null}
+
+            {fulfillment === 'courier' ? (
+              <>
+                <Input label="Address" value={courierAddress} onChange={(e) => setCourierAddress(e.target.value)} />
+                <Input label="City" value={courierCity} onChange={(e) => setCourierCity(e.target.value)} />
+                <Input label="District" value={courierDistrict} onChange={(e) => setCourierDistrict(e.target.value)} />
+                <Input label="State" value={courierState} onChange={(e) => setCourierState(e.target.value)} />
+                <Input
+                  label="Postcode"
+                  value={courierPostcode}
+                  onChange={(e) => setCourierPostcode(e.target.value)}
+                  inputMode="numeric"
+                />
+              </>
+            ) : null}
+          </div>
         ) : null}
       </Modal>
 

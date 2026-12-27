@@ -58,6 +58,28 @@ export async function updateProduct(
   })
 }
 
+export async function setProductSoldOut(
+  productId: number,
+  sold: boolean,
+): Promise<UpdateProductResponse> {
+  return authenticatedFetch<UpdateProductResponse>(`${endpoints.products}/${productId}/sold-out`, {
+    method: 'PATCH',
+    body: JSON.stringify({ sold }),
+  })
+}
+
+export async function setProductsSoldOut(
+  productIds: number[],
+  sold: boolean,
+): Promise<Product[]> {
+  const updated: Product[] = []
+  for (const productId of productIds) {
+    const res = await setProductSoldOut(productId, sold)
+    updated.push(res.data)
+  }
+  return updated
+}
+
 type VariantResponse = {
   success: boolean
   message: string

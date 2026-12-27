@@ -38,6 +38,25 @@ export function getOrderChannelLabel(order: Pick<Order, 'source'>): string {
   return isPosOrder(order) ? 'POS' : 'Online'
 }
 
+export function getFulfillmentLabel(
+  order: Pick<Order, 'fulfillment_type' | 'table_id' | 'shipping_address'>,
+  tableName?: string | null,
+): string | null {
+  if (order.fulfillment_type === 'dine_in') {
+    const fromAddress =
+      order.shipping_address && typeof order.shipping_address === 'object'
+        ? (order.shipping_address as { table_number?: unknown }).table_number
+        : null
+    const label =
+      tableName?.trim() || (typeof fromAddress === 'string' ? fromAddress.trim() : '')
+    return label ? `Dine-in · ${label}` : 'Dine-in'
+  }
+  if (order.fulfillment_type === 'pickup') return 'Pickup'
+  if (order.fulfillment_type === 'local_delivery') return 'Home delivery'
+  if (order.fulfillment_type === 'courier') return 'Shipping'
+  return null
+}
+
 export type OrderItemSnapshotProduct = {
   name?: string
   thumbnail_url?: string | null
@@ -109,9 +128,15 @@ export function formatShippingAddress(
 
   if (a.name?.trim()) lines.push(a.name.trim())
 
+  if (a.landmark?.trim()) lines.push(a.landmark.trim())
+  if (a.address?.trim()) lines.push(a.address.trim())
+
   const locality = [a.city, a.district, a.state, a.region].filter(Boolean).join(', ')
   if (locality) lines.push(locality)
   if (a.postcode?.trim()) lines.push(a.postcode.trim())
+  if (typeof a.lat === 'number' && typeof a.lng === 'number') {
+    lines.push(`Map: ${a.lat.toFixed(5)}, ${a.lng.toFixed(5)}`)
+  }
 
   const phone = a.phone_number?.trim() || a.whatsapp_number?.trim()
   if (phone) lines.push(phone)
@@ -196,7 +221,13 @@ export function buildInvoiceHtml({ order, store }: InvoiceContext): string {
   const host = formatStorefrontHost(store)
   const whatsapp = formatStoreWhatsApp(store)
   const channel = getOrderChannelLabel(order)
-  const addressLines = !isPosOrder(order) ? formatShippingAddress(order.shipping_address) : []
+  const addressLines =
+    order.fulfillment_type === 'pickup' ||
+    order.fulfillment_type === 'local_delivery' ||
+    order.fulfillment_type === 'courier' ||
+    !isPosOrder(order)
+      ? formatShippingAddress(order.shipping_address)
+      : []
   const customerName =
     order.customers?.name?.trim() ||
     order.customers?.whatsapp_number ||

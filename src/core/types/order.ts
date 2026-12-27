@@ -37,6 +37,8 @@ export type Order = {
   courier_name?: string | null
   tracking_url?: string | null
   tracking_number?: string | null
+  fulfillment_type?: 'courier' | 'local_delivery' | 'pickup' | 'dine_in' | null
+  table_id?: number | null
   merchant_viewed_at?: string | null
   item_quantity?: number
   created_at: string
@@ -103,6 +105,11 @@ export type CreateOrderShippingAddress = {
   district?: string
   state?: string
   region?: string
+  address?: string
+  landmark?: string
+  lat?: number
+  lng?: number
+  table_number?: string
 }
 
 export type CreateOrderPayload = {
@@ -115,6 +122,9 @@ export type CreateOrderPayload = {
   shipping_address?: CreateOrderShippingAddress
   notes?: string
   offline?: boolean
+  fulfillment_type?: 'courier' | 'local_delivery' | 'pickup' | 'dine_in'
+  table_id?: number
+  table_number?: string
 }
 
 export type CreateOrderResponse = {
