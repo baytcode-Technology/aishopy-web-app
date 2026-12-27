@@ -26,6 +26,7 @@ export const endpoints = {
   categories: '/api/categories',
   industries: '/api/industries',
   orders: '/api/orders',
+  tables: '/api/tables',
   customers: '/api/customers',
   uploadProductImages: '/api/uploads/product-images',
   whatsappChats: '/api/whatsapp/chats',

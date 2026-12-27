@@ -9,6 +9,7 @@ import { ProductInfoEditModal } from '@/components/catalog/ProductInfoEditModal'
 import { ProductStatusPicker } from '@/components/catalog/ProductStatusPicker'
 import { ProductVariantsSection } from '@/components/catalog/ProductVariantsSection'
 import { ProductDetailSkeleton } from '@/components/ui/Skeleton'
+import { Switch } from '@/components/ui/Switch'
 import { fetchCategories } from '@/core/api/categories'
 import { fetchProduct, updateProduct } from '@/core/api/products'
 import { getErrorMessage } from '@/core/lib/api-error'
@@ -96,6 +97,13 @@ export default function ProductDetailPage() {
     await persist({
       mark_as_sold: sold,
       mark_as_non_inventory: nonInventory,
+      track_inventory: !nonInventory,
+    })
+  }
+
+  const persistTrackInventory = async (trackInventory: boolean) => {
+    await persist({
+      track_inventory: trackInventory,
     })
   }
 
@@ -216,45 +224,54 @@ export default function ProductDetailPage() {
           )}
         </DetailSection>
 
-        {variants.length === 0 ? (
-          <DetailSection className="p-3.5">
-            <p className="mb-2.5 text-[13px] font-bold text-ink">Inventory options</p>
-            <label className="mb-2 flex items-center justify-between rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5">
-              <span>
+        <DetailSection className="p-3.5">
+          <p className="mb-2.5 text-[13px] font-bold text-ink">Inventory options</p>
+          {variants.length === 0 ? (
+            <div className="mb-2 flex items-center justify-between rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5">
+              <span className="pr-3">
                 <span className="block text-[13px] font-semibold text-ink">Mark as sold</span>
                 <span className="mt-0.5 block text-[11px] leading-4 text-gray-500">
                   Shows as sold with 0 stock. Offline orders still allowed.
                 </span>
               </span>
-              <input
-                type="checkbox"
-                className="h-5 w-5"
-                checked={product.mark_as_sold ?? false}
-                onChange={(e) => {
-                  const sold = e.target.checked
-                  void persistInventoryFlags(sold, sold ? false : (product.mark_as_non_inventory ?? false))
+              <Switch
+                value={product.mark_as_sold ?? false}
+                disabled={saving}
+                aria-label="Mark as sold"
+                onValueChange={(sold) => {
+                  void persistInventoryFlags(
+                    sold,
+                    sold ? false : !(product.track_inventory && !(product.mark_as_non_inventory ?? false)),
+                  )
                 }}
               />
-            </label>
-            <label className="flex items-center justify-between rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5">
-              <span>
-                <span className="block text-[13px] font-semibold text-ink">Mark as non-inventory</span>
-                <span className="mt-0.5 block text-[11px] leading-4 text-gray-500">
-                  Unlimited orders. Stock is not updated on checkout.
-                </span>
+            </div>
+          ) : null}
+          <div className="flex items-center justify-between rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5">
+            <span className="pr-3">
+              <span className="block text-[13px] font-semibold text-ink">Track inventory</span>
+              <span className="mt-0.5 block text-[11px] leading-4 text-gray-500">
+                Stock is reduced on checkout. Turn off for unlimited orders.
               </span>
-              <input
-                type="checkbox"
-                className="h-5 w-5"
-                checked={product.mark_as_non_inventory ?? false}
-                onChange={(e) => {
-                  const nonInventory = e.target.checked
-                  void persistInventoryFlags(nonInventory ? false : (product.mark_as_sold ?? false), nonInventory)
-                }}
-              />
-            </label>
-          </DetailSection>
-        ) : null}
+            </span>
+            <Switch
+              value={product.track_inventory && !(product.mark_as_non_inventory ?? false)}
+              disabled={saving}
+              aria-label="Track inventory"
+              onTrack="primary"
+              onValueChange={(trackInventory) => {
+                if (variants.length === 0) {
+                  void persistInventoryFlags(
+                    trackInventory ? (product.mark_as_sold ?? false) : false,
+                    !trackInventory,
+                  )
+                } else {
+                  void persistTrackInventory(trackInventory)
+                }
+              }}
+            />
+          </div>
+        </DetailSection>
 
         <ProductVariantsSection
           product={product}

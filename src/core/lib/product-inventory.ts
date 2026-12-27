@@ -40,11 +40,16 @@ export function stockLabelToneClass(tone: ProductStockLabel['tone']): string {
   return 'text-gray-500'
 }
 
+export function isProductFullySoldOut(product: Product): boolean {
+  const summary = variantStockSummary(product)
+  if (summary) return summary.sold_out_count === summary.count
+  return product.mark_as_sold === true
+}
+
 export function getProductStockLabel(product: Product): ProductStockLabel | null {
-  if (isNonInventoryProduct(product, false)) {
+  if (!product.track_inventory || isNonInventoryProduct(product, false)) {
     return { text: 'No inventory tracking', tone: 'muted' }
   }
-  if (!product.track_inventory) return null
   if (isMarkedSoldProduct(product, false)) {
     return { text: 'Sold · 0 available', tone: 'danger' }
   }
@@ -62,11 +67,11 @@ export function getProductListStockLabel(product: Product): ProductStockLabel | 
   const summary = variantStockSummary(product)
   if (!summary) return getProductStockLabel(product)
 
-  if (summary.non_inventory_count === summary.count) {
-    return { text: 'Non inventory', tone: 'success' }
-  }
   if (summary.sold_out_count === summary.count) {
     return { text: 'Sold out', tone: 'danger' }
+  }
+  if (!product.track_inventory || summary.non_inventory_count === summary.count) {
+    return { text: 'No inventory tracking', tone: 'muted' }
   }
   if (
     summary.non_inventory_count === 0 &&

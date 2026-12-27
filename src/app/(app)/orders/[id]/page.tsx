@@ -1,6 +1,7 @@
 'use client'
 
 import { DetailHeader } from '@/components/catalog/DetailHeader'
+import { EditOrderModal } from '@/components/orders/EditOrderModal'
 import { OrderCustomerPhotos } from '@/components/orders/OrderCustomerPhotos'
 import { OrderDeliveryCard } from '@/components/orders/OrderDeliveryCard'
 import { OrderInvoiceCard } from '@/components/orders/OrderInvoiceCard'
@@ -10,6 +11,7 @@ import { OrderRazorpayPaymentCard } from '@/components/orders/OrderRazorpayPayme
 import { OrderRazorpayPendingCard } from '@/components/orders/OrderRazorpayPendingCard'
 import { OrderStatusPickerSheet } from '@/components/orders/OrderStatusPickerSheet'
 import { OrderStatusRow } from '@/components/orders/OrderStatusRow'
+import { Button } from '@/components/ui/Button'
 import { fetchOrder, updateOrder } from '@/core/api/orders'
 import { getErrorMessage } from '@/core/lib/api-error'
 import { formatOrderNumber, type OrderStatusField } from '@/core/lib/order-status'
@@ -32,6 +34,7 @@ export default function OrderDetailPage() {
   const [pickerField, setPickerField] = useState<OrderStatusField | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [editOpen, setEditOpen] = useState(false)
 
   const load = useCallback(async () => {
     if (!Number.isFinite(id) || !store?.id) return
@@ -134,6 +137,9 @@ export default function OrderDetailPage() {
             {error ? <p className="text-[13px] font-medium text-[#E11D48]">{error}</p> : null}
             {notice ? <p className="text-[13px] font-medium text-brand-green">{notice}</p> : null}
 
+            {order.order_status !== 'completed' && order.order_status !== 'cancelled' ? (
+              <Button label="Edit order" onClick={() => setEditOpen(true)} />
+            ) : null}
             {order.payment?.payment_proof_url ? (
               <OrderPaymentProofCard url={order.payment.payment_proof_url} />
             ) : null}
@@ -181,7 +187,10 @@ export default function OrderDetailPage() {
               />
             </div>
 
-            {store ? (
+            {store &&
+            order.fulfillment_type !== 'dine_in' &&
+            order.fulfillment_type !== 'pickup' &&
+            order.fulfillment_type !== 'local_delivery' ? (
               <OrderDeliveryCard
                 order={order}
                 storeId={store.id}
@@ -195,6 +204,21 @@ export default function OrderDetailPage() {
           </div>
         </div>
       )}
+
+      {order && store ? (
+        <EditOrderModal
+          open={editOpen}
+          order={order}
+          storeId={store.id}
+          currency={store.currency}
+          dineInEnabled={parseShopPolicies(store.shop_policies).dine_in_enabled}
+          storeLat={parseShopPolicies(store.shop_policies).store_lat}
+          storeLng={parseShopPolicies(store.shop_policies).store_lng}
+          radiusKm={parseShopPolicies(store.shop_policies).local_delivery_radius_km}
+          onClose={() => setEditOpen(false)}
+          onSaved={() => void load()}
+        />
+      ) : null}
 
       <OrderStatusPickerSheet
         open={pickerField !== null}

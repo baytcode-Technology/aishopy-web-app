@@ -17,6 +17,16 @@ export type ShopPolicies = {
   pickup_note: string | null
   courier_tracking: boolean
   customer_whatsapp: string | null
+  dine_in_enabled: boolean
+  dine_in_note: string | null
+  pickup_enabled: boolean
+  local_delivery_enabled: boolean
+  store_lat: number | null
+  store_lng: number | null
+  local_delivery_radius_km: number | null
+  local_delivery_fee: number | null
+  local_free_delivery_above: number | null
+  local_delivery_note: string | null
 }
 
 export const EMPTY_SHOP_POLICIES: ShopPolicies = {
@@ -38,6 +48,16 @@ export const EMPTY_SHOP_POLICIES: ShopPolicies = {
   pickup_note: null,
   courier_tracking: false,
   customer_whatsapp: null,
+  dine_in_enabled: false,
+  dine_in_note: null,
+  pickup_enabled: false,
+  local_delivery_enabled: false,
+  store_lat: null,
+  store_lng: null,
+  local_delivery_radius_km: null,
+  local_delivery_fee: null,
+  local_free_delivery_above: null,
+  local_delivery_note: null,
 }
 
 export function parseShopPolicies(raw: unknown): ShopPolicies {
@@ -56,6 +76,9 @@ export function parseShopPolicies(raw: unknown): ShopPolicies {
     const digits = String(value).replace(/\D/g, '')
     return /^\d{8,15}$/.test(digits) ? digits : null
   }
+  const lat = num(record.store_lat)
+  const lng = num(record.store_lng)
+  const radius = num(record.local_delivery_radius_km)
   return {
     has_physical_store: record.has_physical_store === true,
     address: str(record.address),
@@ -76,5 +99,15 @@ export function parseShopPolicies(raw: unknown): ShopPolicies {
     pickup_note: str(record.pickup_note),
     courier_tracking: record.courier_tracking === true,
     customer_whatsapp: whatsapp(record.customer_whatsapp),
+    dine_in_enabled: record.dine_in_enabled === true,
+    dine_in_note: str(record.dine_in_note),
+    pickup_enabled: record.pickup_enabled === true,
+    local_delivery_enabled: record.local_delivery_enabled === true,
+    store_lat: lat != null && lat >= -90 && lat <= 90 ? lat : null,
+    store_lng: lng != null && lng >= -180 && lng <= 180 ? lng : null,
+    local_delivery_radius_km: radius != null && radius > 0 ? radius : null,
+    local_delivery_fee: num(record.local_delivery_fee),
+    local_free_delivery_above: num(record.local_free_delivery_above),
+    local_delivery_note: str(record.local_delivery_note),
   }
 }

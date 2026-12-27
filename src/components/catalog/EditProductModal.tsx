@@ -81,7 +81,8 @@ export function EditProductModal({
   const [localError, setLocalError] = useState('')
 
   const hasExistingVariants = initialVariants.length > 0
-  const showProductStock = !hasExistingVariants && generatedVariants.length === 0
+  const showProductStock =
+    !hasExistingVariants && generatedVariants.length === 0 && !markAsNonInventory
 
   useEffect(() => {
     if (!product || !open) return
@@ -107,7 +108,7 @@ export function EditProductModal({
       setGeneratedVariants([])
     }
     setMarkAsSold(product.mark_as_sold ?? false)
-    setMarkAsNonInventory(product.mark_as_non_inventory ?? false)
+    setMarkAsNonInventory(!(product.track_inventory && !(product.mark_as_non_inventory ?? false)))
     setDeliveryDays(
       product.delivery_business_days != null ? String(product.delivery_business_days) : ''
     )
@@ -153,7 +154,9 @@ export function EditProductModal({
         base_price: Number(basePrice),
         compare_at_price: parseOptionalPrice(compareAtPrice) ?? null,
         stock_qty: hasVariants ? 0 : Number(stockQty) || 0,
-        track_inventory: hasVariants || Number(stockQty) > 0,
+        track_inventory: hasVariants
+          ? product.track_inventory
+          : !markAsNonInventory,
         description: description.trim() || null,
         sku: sku.trim() || null,
         category_id: categoryId,
@@ -339,6 +342,7 @@ export function EditProductModal({
             <ShopifyVariantEditor
               options={variantOptions}
               variants={generatedVariants}
+              showStock={product?.track_inventory ?? false}
               basePrice={basePrice}
               onChange={(nextOptions, nextGenerated) => {
                 setVariantOptions(nextOptions)

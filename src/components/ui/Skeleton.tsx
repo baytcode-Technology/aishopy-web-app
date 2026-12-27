@@ -18,6 +18,7 @@ export function ProductListRowSkeleton() {
         <Skeleton className="h-3 w-[45%] rounded-md" />
       </div>
       <Skeleton className="h-6 w-14 shrink-0 rounded-full" />
+      <Skeleton className="h-[31px] w-[51px] shrink-0 rounded-full" />
     </div>
   )
 }

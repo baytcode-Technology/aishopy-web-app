@@ -2,6 +2,7 @@
 
 import { OrderStatusBadge } from '@/components/orders/OrderStatusBadge'
 import { UnreadCountBadge } from '@/components/ui/UnreadCountBadge'
+import { getFulfillmentHint, getFulfillmentTypeLabel } from '@/core/lib/order-fulfillment'
 import { formatOrderListDate, orderListTitle } from '@/core/lib/order-status'
 import type { Order } from '@/core/types/order'
 import { useOrdersUnread } from '@/providers/orders-unread-provider'
@@ -21,6 +22,8 @@ export function OrderCard({ order, currency = 'INR', isLast }: Props) {
   const itemQuantity =
     order.item_quantity ??
     (order.items?.length ? order.items.reduce((sum, item) => sum + item.quantity, 0) : 0)
+  const fulfillmentLabel = getFulfillmentTypeLabel(order.fulfillment_type)
+  const fulfillmentHint = getFulfillmentHint(order)
 
   return (
     <Link href={`/orders/${order.id}`} className="block active:opacity-90">
@@ -39,10 +42,18 @@ export function OrderCard({ order, currency = 'INR', isLast }: Props) {
         <p className="mt-1 text-[13px] text-gray-400">{formatOrderListDate(order.created_at)}</p>
 
         <div className="mt-2.5 flex flex-wrap gap-2">
+          {fulfillmentLabel ? (
+            <span className="rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-[11px] font-semibold text-ink">
+              {fulfillmentLabel}
+            </span>
+          ) : null}
           <OrderStatusBadge value={order.order_status} />
           <OrderStatusBadge value={order.payment_status} />
           <OrderStatusBadge value={order.fulfillment_status} />
         </div>
+        {fulfillmentHint ? (
+          <p className="mt-1.5 text-[12px] font-medium text-gray-500">{fulfillmentHint}</p>
+        ) : null}
       </div>
     </Link>
   )

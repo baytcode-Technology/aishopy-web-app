@@ -38,7 +38,8 @@ export function ProductInfoEditModal({
   const [sku, setSku] = useState(product.sku ?? '')
   const [description, setDescription] = useState(product.description ?? '')
   const [saving, setSaving] = useState(false)
-  const showStock = variantCount === 0
+  const showStock =
+    variantCount === 0 && product.track_inventory && !(product.mark_as_non_inventory ?? false)
 
   useEffect(() => {
     if (!open) return
@@ -77,7 +78,7 @@ export function ProductInfoEditModal({
         name: trimmedName,
         base_price: priceNum,
         compare_at_price: compareNum,
-        ...(showStock ? { stock_qty: stockNum, track_inventory: true } : {}),
+        ...(showStock ? { stock_qty: stockNum } : {}),
         sku: sku.trim() || null,
         description: description.trim() || null,
       })

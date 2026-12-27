@@ -15,6 +15,7 @@ import { ShopifyVariantEditor } from '@/components/catalog/ShopifyVariantEditor'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Modal } from '@/components/ui/Modal'
+import { Switch } from '@/components/ui/Switch'
 import { createProduct } from '@/core/api/products'
 import { getErrorMessage } from '@/core/lib/api-error'
 import { parseOptionalPrice } from '@/core/lib/parse-optional-price'
@@ -45,6 +46,7 @@ export function CreateProductModal({
   const [basePrice, setBasePrice] = useState('')
   const [compareAtPrice, setCompareAtPrice] = useState('')
   const [stockQty, setStockQty] = useState('0')
+  const [trackInventory, setTrackInventory] = useState(false)
   const [sku, setSku] = useState('')
   const [categoryId, setCategoryId] = useState<number | null>(initialCategoryId ?? null)
   const [status, setStatus] = useState<ProductStatus>('active')
@@ -69,6 +71,7 @@ export function CreateProductModal({
     setBasePrice('')
     setCompareAtPrice('')
     setStockQty('0')
+    setTrackInventory(false)
     setSku('')
     setCategoryId(initialCategoryId ?? null)
     setStatus('active')
@@ -109,7 +112,7 @@ export function CreateProductModal({
       setError('Compare-at price must be a valid number')
       return
     }
-    if (!hasVariants && (!Number.isFinite(stock) || stock < 0)) {
+    if (trackInventory && !hasVariants && (!Number.isFinite(stock) || stock < 0)) {
       setError('Stock must be a valid number')
       return
     }
@@ -153,8 +156,9 @@ export function CreateProductModal({
         thumbnail_url: thumbnailUrl,
         description: description.trim() || undefined,
         sku: sku.trim() || undefined,
-        stock_qty: hasVariants ? 0 : stock,
-        track_inventory: hasVariants || stock > 0,
+        stock_qty: hasVariants || !trackInventory ? 0 : stock,
+        track_inventory: trackInventory,
+        mark_as_non_inventory: hasVariants ? false : !trackInventory,
         status,
         customer_photo_count: customerPhotoCount,
         is_active: status === 'active',
@@ -206,7 +210,21 @@ export function CreateProductModal({
           onChange={(e) => setCompareAtPrice(e.target.value)}
           inputMode="decimal"
         />
-        {variants.length === 0 ? (
+        <div className="flex items-center justify-between rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5">
+          <span className="pr-3">
+            <span className="block text-[13px] font-semibold text-ink">Track inventory</span>
+            <span className="mt-0.5 block text-[11px] leading-4 text-gray-500">
+              Off by default. Unlimited orders until you turn this on.
+            </span>
+          </span>
+          <Switch
+            value={trackInventory}
+            onValueChange={setTrackInventory}
+            aria-label="Track inventory"
+            onTrack="primary"
+          />
+        </div>
+        {trackInventory && variants.length === 0 ? (
           <Input
             label="Stock quantity"
             value={stockQty}
@@ -219,6 +237,7 @@ export function CreateProductModal({
           options={variantOptions}
           variants={variants}
           showVariantImages={false}
+          showStock={trackInventory}
           basePrice={basePrice}
           onChange={(options, nextVariants) => {
             setVariantOptions(options)

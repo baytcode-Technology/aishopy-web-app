@@ -1,3 +1,5 @@
+import { Switch } from '@/components/ui/Switch'
+
 type Props = {
   markAsSold: boolean
   markAsNonInventory: boolean
@@ -13,46 +15,45 @@ export function VariantInventoryFlagsEditor({
   onMarkAsNonInventoryChange,
   disabled,
 }: Props) {
+  const trackInventory = !markAsNonInventory
+
   return (
     <div className="flex flex-col gap-2">
-      <label className="flex items-center justify-between rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5">
-        <span>
+      <div className="flex items-center justify-between rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5">
+        <span className="pr-3">
           <span className="block text-[13px] font-semibold text-ink">Mark as sold</span>
           <span className="mt-0.5 block text-[11px] leading-4 text-gray-500">
             This variant only — shows 0 stock. Offline orders still allowed.
           </span>
         </span>
-        <input
-          type="checkbox"
-          className="h-5 w-5"
-          checked={markAsSold}
+        <Switch
+          value={markAsSold}
           disabled={disabled}
-          onChange={(e) => {
-            const value = e.target.checked
+          aria-label="Mark as sold"
+          onValueChange={(value) => {
             onMarkAsSoldChange(value)
             if (value) onMarkAsNonInventoryChange(false)
           }}
         />
-      </label>
-      <label className="flex items-center justify-between rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5">
-        <span>
-          <span className="block text-[13px] font-semibold text-ink">Mark as non-inventory</span>
+      </div>
+      <div className="flex items-center justify-between rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5">
+        <span className="pr-3">
+          <span className="block text-[13px] font-semibold text-ink">Track inventory</span>
           <span className="mt-0.5 block text-[11px] leading-4 text-gray-500">
-            This variant only — unlimited orders, no stock updates.
+            This variant only — stock is reduced on checkout.
           </span>
         </span>
-        <input
-          type="checkbox"
-          className="h-5 w-5"
-          checked={markAsNonInventory}
+        <Switch
+          value={trackInventory}
           disabled={disabled}
-          onChange={(e) => {
-            const value = e.target.checked
-            onMarkAsNonInventoryChange(value)
-            if (value) onMarkAsSoldChange(false)
+          aria-label="Track inventory"
+          onTrack="primary"
+          onValueChange={(value) => {
+            onMarkAsNonInventoryChange(!value)
+            if (!value) onMarkAsSoldChange(false)
           }}
         />
-      </label>
+      </div>
     </div>
   )
 }

@@ -21,6 +21,7 @@ import {
 } from '@/core/lib/order-status'
 import type { Order } from '@/core/types/order'
 import { useOrdersUnread } from '@/providers/orders-unread-provider'
+import { parseShopPolicies } from '@/core/types/shop-policies'
 import { useStore } from '@/providers/store-provider'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
@@ -167,6 +168,7 @@ export default function OrdersPage() {
           open={modalOpen}
           storeId={store.id}
           currency={store.currency}
+          policies={parseShopPolicies(store.shop_policies)}
           onClose={() => setModalOpen(false)}
           onCreated={() => void loadOrders()}
         />

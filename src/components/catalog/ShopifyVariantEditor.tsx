@@ -13,6 +13,7 @@ type Props = {
   variants: GeneratedVariant[]
   onChange: (options: VariantOption[], variants: GeneratedVariant[]) => void
   showVariantImages?: boolean
+  showStock?: boolean
   basePrice?: string | number
 }
 
@@ -26,6 +27,7 @@ export function ShopifyVariantEditor({
   variants,
   onChange,
   showVariantImages = true,
+  showStock = true,
   basePrice,
 }: Props) {
   const pricePlaceholder = basePrice === undefined || basePrice === '' ? undefined : String(basePrice)
@@ -135,9 +137,9 @@ export function ShopifyVariantEditor({
               <button
                 type="button"
                 onClick={() => addValue(opt.id)}
-                className="flex items-center gap-1.5 text-xs font-semibold text-ink"
+                className="flex items-center gap-1.5 text-[13px] font-bold text-brand-green"
               >
-                <span className="text-brand-primary">+</span> Add value
+                <span>+</span> Add value
               </button>
             </div>
           ))}
@@ -163,11 +165,13 @@ export function ShopifyVariantEditor({
                       onChange={(compareAtPrice) => updateVariant(v.id, { compareAtPrice })}
                       placeholder="Optional"
                     />
-                    <MiniField
-                      label="Stock"
-                      value={v.stockQty}
-                      onChange={(stockQty) => updateVariant(v.id, { stockQty })}
-                    />
+                    {showStock ? (
+                      <MiniField
+                        label="Stock"
+                        value={v.stockQty}
+                        onChange={(stockQty) => updateVariant(v.id, { stockQty })}
+                      />
+                    ) : null}
                     <MiniField label="SKU" value={v.sku} onChange={(sku) => updateVariant(v.id, { sku })} />
                   </div>
                 </div>

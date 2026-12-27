@@ -9,6 +9,7 @@ import {
   formatShippingAddress,
   formatStorefrontHost,
   formatStoreWhatsApp,
+  getFulfillmentLabel,
   getOrderChannelLabel,
   hasShippingAddress,
   isPosOrder,
@@ -22,6 +23,26 @@ import { useState } from 'react'
 type Props = {
   order: Order
   store: Store
+}
+
+function asCoord(value: unknown): number | null {
+  if (typeof value === 'number' && Number.isFinite(value)) return value
+  if (typeof value === 'string' && value.trim() && Number.isFinite(Number(value))) {
+    return Number(value)
+  }
+  return null
+}
+
+function localDeliveryPin(order: Order): { lat: number; lng: number } | null {
+  if (order.fulfillment_type !== 'local_delivery') return null
+  const address =
+    order.shipping_address && typeof order.shipping_address === 'object'
+      ? (order.shipping_address as Record<string, unknown>)
+      : null
+  const lat = asCoord(address?.lat)
+  const lng = asCoord(address?.lng)
+  if (lat == null || lng == null) return null
+  return { lat, lng }
 }
 
 function InvoiceMetaRow({ label, value }: { label: string; value: string }) {
@@ -63,8 +84,15 @@ export function OrderInvoiceCard({ order, store }: Props) {
   const items = order.items ?? []
   const itemCount = countOrderItems(items)
   const channel = getOrderChannelLabel(order)
-  const showAddress = !isPosOrder(order) && hasShippingAddress(order.shipping_address)
+  const fulfillmentLabel = getFulfillmentLabel(order)
+  const showAddress =
+    (order.fulfillment_type === 'pickup' ||
+      order.fulfillment_type === 'local_delivery' ||
+      order.fulfillment_type === 'courier' ||
+      !isPosOrder(order)) &&
+    hasShippingAddress(order.shipping_address)
   const addressLines = formatShippingAddress(order.shipping_address)
+  const pin = localDeliveryPin(order)
   const customerName =
     order.customers?.name?.trim() ||
     order.customers?.whatsapp_number ||
@@ -183,6 +211,12 @@ export function OrderInvoiceCard({ order, store }: Props) {
         <p className="mb-2 text-[15px] font-bold text-ink">Order details</p>
         <p className="text-[12px] text-gray-500">Channel</p>
         <p className="mt-0.5 text-[14px] font-semibold text-ink">{channel}</p>
+        {fulfillmentLabel ? (
+          <>
+            <p className="mt-2 text-[12px] text-gray-500">Fulfillment</p>
+            <p className="mt-0.5 text-[14px] font-semibold text-ink">{fulfillmentLabel}</p>
+          </>
+        ) : null}
         <p className="mt-2 text-[12px] text-gray-500">Customer</p>
         <p className="mt-0.5 text-[14px] font-semibold text-ink">{customerName}</p>
       </div>
@@ -197,6 +231,16 @@ export function OrderInvoiceCard({ order, store }: Props) {
                 {line}
               </p>
             ))}
+            {pin ? (
+              <a
+                href={`https://www.google.com/maps/dir/?api=1&destination=${pin.lat},${pin.lng}`}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-3 inline-flex h-10 items-center rounded-xl border border-gray-300 px-3 text-[13px] font-semibold text-ink"
+              >
+                Open in Google Maps
+              </a>
+            ) : null}
           </div>
         </>
       ) : null}
