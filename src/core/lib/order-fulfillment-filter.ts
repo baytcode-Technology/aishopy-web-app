@@ -19,6 +19,31 @@ export function orderMatchesFulfillmentChip(
   return type === 'local_delivery' || type === 'courier' || type == null
 }
 
+export function defaultOrderFulfillmentChip(
+  visible: OrderFulfillmentChip[],
+): OrderFulfillmentChip | null {
+  if (visible.includes('delivery')) return 'delivery'
+  return visible[0] ?? null
+}
+
+export function normalizeOrderFulfillmentChip(
+  value: unknown,
+  visible: OrderFulfillmentChip[],
+): OrderFulfillmentChip | null {
+  const fallback = defaultOrderFulfillmentChip(visible)
+  if (value === 'delivery' || value === 'dine' || value === 'pickup') {
+    return visible.includes(value) ? value : fallback
+  }
+  if (Array.isArray(value)) {
+    const first = value.find(
+      (item): item is OrderFulfillmentChip =>
+        item === 'delivery' || item === 'dine' || item === 'pickup',
+    )
+    if (first && visible.includes(first)) return first
+  }
+  return fallback
+}
+
 export function visibleOrderFulfillmentChips(
   policies: ShopPolicies,
   orders: Pick<Order, 'fulfillment_type'>[],
