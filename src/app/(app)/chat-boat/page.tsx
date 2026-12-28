@@ -21,6 +21,9 @@ const CUSTOM_PROMPT_PLACEHOLDER = `Examples you can copy:
 • COD available — ask size before confirming
 • Reply in Manglish when customer writes Manglish (undo?, ethu size?)`
 
+const ORDER_CONFIRM_PLACEHOLDER =
+  'Got it — order {order_number} is in. {items}. Total {total}. {fulfillment}'
+
 export default function ChatBoatPage() {
   const router = useRouter()
   const { store, refreshStore } = useStore()
@@ -34,6 +37,7 @@ export default function ChatBoatPage() {
   const [pendingConsentEnable, setPendingConsentEnable] = useState(false)
   const [language, setLanguage] = useState('English')
   const [customPrompt, setCustomPrompt] = useState('')
+  const [orderConfirmReply, setOrderConfirmReply] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -47,6 +51,7 @@ export default function ChatBoatPage() {
       setHasConsent(res.data.ai_third_party_consented)
       setLanguage(res.data.ai_language?.trim() || 'English')
       setCustomPrompt(res.data.ai_system_prompt ?? '')
+      setOrderConfirmReply(res.data.ai_order_confirm_reply ?? '')
     } catch (e) {
       setError(getErrorMessage(e, 'Could not load Chat Boat settings'))
     } finally {
@@ -71,6 +76,7 @@ export default function ChatBoatPage() {
         ai_auto_reply_enabled: options?.grantConsent ? true : enabled,
         ai_language: language,
         ai_system_prompt: customPrompt.trim() || null,
+        ai_order_confirm_reply: orderConfirmReply.trim() || null,
         ...(options?.grantConsent ? { ai_third_party_consent: true } : {}),
       })
       if (options?.grantConsent) {
@@ -202,6 +208,21 @@ export default function ChatBoatPage() {
                 ))}
               </div>
             </div>
+
+            <Input
+              label="Order confirmation reply"
+              value={orderConfirmReply}
+              onChange={(e) => setOrderConfirmReply(e.target.value)}
+              placeholder={ORDER_CONFIRM_PLACEHOLDER}
+              multiline
+              className="min-h-[96px]"
+            />
+            <p className="text-xs text-gray-500">
+              Chat Boat uses this wording after a website order. Use {'{order_number}'}, {'{items}'},{' '}
+              {'{total}'}, and {'{fulfillment}'} for the real order facts. Confirmation auto-sends on
+              WhatsApp when the customer already has an open chat. Otherwise the customer must tap
+              Send on WhatsApp.
+            </p>
 
             <Input
               label="Custom instructions (optional)"

@@ -1,7 +1,16 @@
+import {
+  orderMatchesFulfillmentChip,
+  type OrderFulfillmentChip,
+} from '@/core/lib/order-fulfillment-filter'
 import type { OrderFilters } from '@/core/lib/order-status'
 import type { Order } from '@/core/types/order'
 
-export function filterOrdersList(orders: Order[], query: string, filters: OrderFilters): Order[] {
+export function filterOrdersList(
+  orders: Order[],
+  query: string,
+  filters: OrderFilters,
+  fulfillmentChips: OrderFulfillmentChip[] = [],
+): Order[] {
   const q = query.trim().toLowerCase()
 
   return orders.filter((order) => {
@@ -24,6 +33,12 @@ export function filterOrdersList(orders: Order[], query: string, filters: OrderF
     if (
       filters.fulfillment_status.length > 0 &&
       !filters.fulfillment_status.includes(order.fulfillment_status)
+    ) {
+      return false
+    }
+    if (
+      fulfillmentChips.length > 0 &&
+      !fulfillmentChips.some((chip) => orderMatchesFulfillmentChip(order, chip))
     ) {
       return false
     }

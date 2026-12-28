@@ -50,7 +50,7 @@ import { useChatVoiceRecording } from '@/providers/chat-voice-recording-provider
 import { useChatsUnread } from '@/providers/chats-unread-provider'
 import { useStore } from '@/providers/store-provider'
 import { useAppTheme } from '@/providers/theme-provider'
-import Link from 'next/link'
+import { useHistoryBack } from '@/hooks/use-history-back'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState, type UIEvent } from 'react'
 
@@ -113,6 +113,7 @@ const MESSAGE_PAGE_SIZE = 25
 
 function InboxThreadPageInner() {
   const router = useRouter()
+  const goBackToInbox = useHistoryBack('/inbox')
   const params = useParams<{ id: string }>()
   const searchParams = useSearchParams()
   const { store } = useStore()
@@ -818,9 +819,9 @@ function InboxThreadPageInner() {
     return (
       <div className="flex h-full min-h-0 flex-col items-center bg-gray-100">
         <p className="mt-10 text-center font-semibold text-ink">Conversation not found</p>
-        <Link href="/inbox" className="mt-4 font-semibold text-brand-primary">
+        <button type="button" onClick={goBackToInbox} className="mt-4 font-semibold text-brand-primary">
           Go back
-        </Link>
+        </button>
       </div>
     )
   }
@@ -837,7 +838,7 @@ function InboxThreadPageInner() {
       <div
         className={`flex shrink-0 items-center gap-2.5 px-3 py-3 ${isDark ? 'bg-charcoal' : 'bg-brand-primary'}`}
       >
-        <button type="button" onClick={() => router.push('/inbox')} className="p-1" aria-label="Go back">
+        <button type="button" onClick={goBackToInbox} className="p-1" aria-label="Go back">
           <span className={isDark ? 'text-white' : 'text-brand-on-primary'}>←</span>
         </button>
         <div

@@ -17,6 +17,7 @@ import { useChatsUnread } from '@/providers/chats-unread-provider'
 import { useOrdersUnread } from '@/providers/orders-unread-provider'
 import { useStore } from '@/providers/store-provider'
 import { useSupportUnread } from '@/providers/support-unread-provider'
+import { clearListRestore, listKeyFromTabHref } from '@/core/lib/list-scroll-memory'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -192,6 +193,12 @@ export function AppShell({ children }: { children: ReactNode }) {
     router.replace('/login')
   }
 
+  const handleTabClick = (href: string) => {
+    const storeId = store?.id ?? sessionStoreId
+    const listKey = listKeyFromTabHref(href)
+    if (storeId && listKey) clearListRestore(storeId, listKey)
+  }
+
   return (
     <RequireAuth>
       <AppGate>
@@ -214,6 +221,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                       <Link
                         key={href}
                         href={href}
+                        onClick={() => handleTabClick(href)}
                         className={`flex items-center gap-3 rounded-2xl px-3 py-3 text-[14px] font-semibold ${
                           active ? 'bg-gray-100 text-ink' : 'text-gray-500 hover:bg-gray-50 hover:text-ink'
                         }`}
@@ -285,6 +293,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     <Link
                       key={href}
                       href={href}
+                      onClick={() => handleTabClick(href)}
                       className={`flex min-w-[56px] flex-1 flex-col items-center rounded-[18px] px-2 py-1.5 ${
                         active ? 'bg-gray-100' : ''
                       }`}

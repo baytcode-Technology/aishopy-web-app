@@ -32,21 +32,34 @@ import { isProductFullySoldOut } from '@/core/lib/product-inventory'
 import { PRODUCT_STATUS_THEME } from '@/core/lib/product-status'
 import type { Category } from '@/core/types/category'
 import type { Product } from '@/core/types/product'
+import { getListCache, setListCache } from '@/core/lib/list-scroll-memory'
+import { useListScrollRestore } from '@/hooks/use-list-scroll-restore'
 import { useStore } from '@/providers/store-provider'
 import { useParams, useRouter } from 'next/navigation'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+
+type CategoryDetailCache = {
+  category: Category | null
+  categories: Category[]
+  products: Product[]
+  allProducts: Product[]
+}
 
 export default function CategoryDetailPage() {
   const params = useParams<{ id: string }>()
   const categoryId = Number(params.id)
   const router = useRouter()
   const { store } = useStore()
+  const listKey = `category:${categoryId}`
+  const cached = store?.id ? getListCache<CategoryDetailCache>(store.id, listKey) : undefined
 
-  const [category, setCategory] = useState<Category | null>(null)
-  const [categories, setCategories] = useState<Category[]>([])
-  const [products, setProducts] = useState<Product[]>([])
-  const [allProducts, setAllProducts] = useState<Product[]>([])
-  const [loading, setLoading] = useState(true)
+  const [category, setCategory] = useState<Category | null>(cached?.category ?? null)
+  const [categories, setCategories] = useState<Category[]>(cached?.categories ?? [])
+  const [products, setProducts] = useState<Product[]>(cached?.products ?? [])
+  const [allProducts, setAllProducts] = useState<Product[]>(cached?.allProducts ?? [])
+  const [loading, setLoading] = useState(!cached)
+  const rootRef = useRef<HTMLElement | null>(null)
+  const hasDataRef = useRef(Boolean(cached?.category))
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -68,7 +81,7 @@ export default function CategoryDetailPage() {
 
   const loadData = useCallback(async () => {
     if (!store?.id || !Number.isFinite(categoryId)) return
-    setLoading(true)
+    if (!hasDataRef.current) setLoading(true)
     setError(null)
     try {
       const [categoriesRes, productsRes] = await Promise.all([
@@ -87,12 +100,22 @@ export default function CategoryDetailPage() {
       setCategories(cats)
       setAllProducts(all)
       setProducts(inCategory)
+      const nextCategory = found
+        ? { ...found, product_count: inCategory.length }
+        : null
+      setListCache(store.id, listKey, {
+        category: nextCategory,
+        categories: cats,
+        products: inCategory,
+        allProducts: all,
+      })
+      hasDataRef.current = Boolean(nextCategory)
     } catch (e) {
       setError(getErrorMessage(e, 'Could not load category'))
     } finally {
       setLoading(false)
     }
-  }, [store?.id, categoryId])
+  }, [store?.id, categoryId, listKey])
 
   useEffect(() => {
     void loadData()
@@ -238,6 +261,17 @@ export default function CategoryDetailPage() {
     }
   }
 
+  useListScrollRestore({
+    storeId: store?.id,
+    listKey,
+    ready: !loading && Boolean(category),
+    ui: { productsOpen },
+    rootRef,
+    onRestoreUi: (saved) => {
+      if (typeof saved.productsOpen === 'boolean') setProductsOpen(saved.productsOpen)
+    },
+  })
+
   if (loading) {
     return <CategoryDetailSkeleton />
   }
@@ -253,7 +287,7 @@ export default function CategoryDetailPage() {
   const badge = PRODUCT_STATUS_THEME[category.is_active ? 'active' : 'unlisted']
 
   return (
-    <main className="min-h-full bg-gray-100 pb-28">
+    <main ref={rootRef} className="min-h-full bg-gray-100 pb-28">
       <DetailHeader
         title={category.name}
         backHref="/products/categories"

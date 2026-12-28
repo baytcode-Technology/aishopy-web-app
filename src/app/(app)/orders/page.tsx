@@ -6,12 +6,17 @@ import { CreateOrderModal } from '@/components/orders/CreateOrderModal'
 import { OrderActiveFilterChips } from '@/components/orders/OrderActiveFilterChips'
 import { OrderCard } from '@/components/orders/OrderCard'
 import { OrderFilterModal } from '@/components/orders/OrderFilterModal'
+import { OrderFulfillmentFilterChips } from '@/components/orders/OrderFulfillmentFilterChips'
 import { OrderSearchBar } from '@/components/orders/order-create/OrderSearchBar'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { OrdersSkeletonList } from '@/components/ui/Skeleton'
 import { fetchOrders } from '@/core/api/orders'
 import { getErrorMessage } from '@/core/lib/api-error'
 import { filterOrdersList } from '@/core/lib/filter-orders'
+import {
+  visibleOrderFulfillmentChips,
+  type OrderFulfillmentChip,
+} from '@/core/lib/order-fulfillment-filter'
 import {
   EMPTY_ORDER_FILTERS,
   hasActiveOrderFilters,
@@ -20,29 +25,43 @@ import {
   type OrderStatusField,
 } from '@/core/lib/order-status'
 import type { Order } from '@/core/types/order'
+import { getListCache, setListCache } from '@/core/lib/list-scroll-memory'
+import { useListScrollRestore } from '@/hooks/use-list-scroll-restore'
 import { useOrdersUnread } from '@/providers/orders-unread-provider'
 import { parseShopPolicies } from '@/core/types/shop-policies'
 import { useStore } from '@/providers/store-provider'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+
+type OrdersListUi = {
+  searchQuery: string
+  filters: OrderFilters
+  fulfillmentChips: OrderFulfillmentChip[]
+}
 
 export default function OrdersPage() {
   const { store } = useStore()
   const { syncOrdersUnread, onOrderViewed } = useOrdersUnread()
-  const [orders, setOrders] = useState<Order[]>([])
-  const [loading, setLoading] = useState(true)
+  const cachedOrders = store?.id ? getListCache<Order[]>(store.id, 'orders') : undefined
+  const [orders, setOrders] = useState<Order[]>(cachedOrders ?? [])
+  const [loading, setLoading] = useState(!cachedOrders)
   const [error, setError] = useState<string | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
   const [filterOpen, setFilterOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [filters, setFilters] = useState<OrderFilters>(EMPTY_ORDER_FILTERS)
+  const [fulfillmentChips, setFulfillmentChips] = useState<OrderFulfillmentChip[]>([])
+  const rootRef = useRef<HTMLElement | null>(null)
+  const hasRowsRef = useRef(Boolean(cachedOrders?.length))
 
   const loadOrders = useCallback(async () => {
     if (!store?.id) return
-    setLoading(true)
+    if (!hasRowsRef.current) setLoading(true)
     setError(null)
     try {
       const res = await fetchOrders(store.id)
       setOrders(res.data.orders)
+      setListCache(store.id, 'orders', res.data.orders)
+      hasRowsRef.current = res.data.orders.length > 0
       syncOrdersUnread(res.data.orders)
     } catch (e) {
       setError(getErrorMessage(e, 'Could not load orders'))
@@ -69,9 +88,18 @@ export default function OrdersPage() {
     })
   }, [onOrderViewed, syncOrdersUnread])
 
+  const policies = useMemo(
+    () => parseShopPolicies(store?.shop_policies),
+    [store?.shop_policies],
+  )
+  const visibleFulfillmentChips = useMemo(
+    () => visibleOrderFulfillmentChips(policies, orders),
+    [policies, orders],
+  )
+
   const filteredOrders = useMemo(
-    () => filterOrdersList(orders, searchQuery, filters),
-    [orders, searchQuery, filters],
+    () => filterOrdersList(orders, searchQuery, filters, fulfillmentChips),
+    [orders, searchQuery, filters, fulfillmentChips],
   )
 
   const filtersActive = hasActiveOrderFilters(filters)
@@ -82,8 +110,32 @@ export default function OrdersPage() {
     setFilters((prev) => removeOrderFilterChip(prev, field, value))
   }
 
+  const toggleFulfillmentChip = (chip: OrderFulfillmentChip) => {
+    setFulfillmentChips((prev) =>
+      prev.includes(chip) ? prev.filter((item) => item !== chip) : [...prev, chip],
+    )
+  }
+
+  const listUi = useMemo<OrdersListUi>(
+    () => ({ searchQuery, filters, fulfillmentChips }),
+    [searchQuery, filters, fulfillmentChips],
+  )
+
+  useListScrollRestore({
+    storeId: store?.id,
+    listKey: 'orders',
+    ready: !loading,
+    ui: listUi,
+    rootRef,
+    onRestoreUi: (saved) => {
+      setSearchQuery(saved.searchQuery ?? '')
+      setFilters(saved.filters ?? EMPTY_ORDER_FILTERS)
+      setFulfillmentChips(saved.fulfillmentChips ?? [])
+    },
+  })
+
   return (
-    <main className="min-h-full bg-gray-100 pb-28">
+    <main ref={rootRef} className="min-h-full bg-gray-100 pb-28">
       <CatalogHeader title="Orders" subtitle="Manage customer orders & COD" />
 
       <div className="flex items-start gap-2.5 px-4 py-2">
@@ -112,6 +164,12 @@ export default function OrdersPage() {
           </svg>
         </button>
       </div>
+
+      <OrderFulfillmentFilterChips
+        visible={visibleFulfillmentChips}
+        selected={fulfillmentChips}
+        onToggle={toggleFulfillmentChip}
+      />
 
       <OrderActiveFilterChips
         filters={filters}
@@ -168,7 +226,7 @@ export default function OrdersPage() {
           open={modalOpen}
           storeId={store.id}
           currency={store.currency}
-          policies={parseShopPolicies(store.shop_policies)}
+          policies={policies}
           onClose={() => setModalOpen(false)}
           onCreated={() => void loadOrders()}
         />
