@@ -14,9 +14,11 @@ import { isProductFullySoldOut } from '@/core/lib/product-inventory'
 import { getProductStatus } from '@/core/lib/product-status'
 import type { Category } from '@/core/types/category'
 import type { Product, ProductStatus } from '@/core/types/product'
+import { getListCache, setListCache } from '@/core/lib/list-scroll-memory'
+import { useListScrollRestore } from '@/hooks/use-list-scroll-restore'
 import { useStore } from '@/providers/store-provider'
 import Link from 'next/link'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 type StatusFilter = 'all' | ProductStatus | 'sold_out'
 
@@ -28,22 +30,35 @@ const STATUS_TABS: { key: StatusFilter; label: string }[] = [
   { key: 'sold_out', label: 'Sold out' },
 ]
 
+type ProductsListCache = {
+  products: Product[]
+  categories: Category[]
+}
+
+type ProductsListUi = {
+  search: string
+  statusFilter: StatusFilter
+}
+
 export default function ProductsPage() {
   const { store } = useStore()
-  const [products, setProducts] = useState<Product[]>([])
-  const [categories, setCategories] = useState<Category[]>([])
-  const [loading, setLoading] = useState(true)
+  const cached = store?.id ? getListCache<ProductsListCache>(store.id, 'products') : undefined
+  const [products, setProducts] = useState<Product[]>(cached?.products ?? [])
+  const [categories, setCategories] = useState<Category[]>(cached?.categories ?? [])
+  const [loading, setLoading] = useState(!cached)
   const [error, setError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [modalOpen, setModalOpen] = useState(false)
+  const rootRef = useRef<HTMLElement | null>(null)
+  const hasRowsRef = useRef(Boolean(cached))
 
   const loadData = useCallback(async () => {
     if (!store?.id) {
       setLoading(false)
       return
     }
-    setLoading(true)
+    if (!hasRowsRef.current) setLoading(true)
     setError(null)
     try {
       const [productsRes, categoriesRes] = await Promise.all([
@@ -57,12 +72,16 @@ export default function ProductsPage() {
           counts.set(product.category_id, (counts.get(product.category_id) ?? 0) + 1)
         }
       }
-      setCategories(
-        categoriesRes.data.categories.map((category) => ({
-          ...category,
-          product_count: counts.get(category.id) ?? category.product_count ?? 0,
-        })),
-      )
+      const nextCategories = categoriesRes.data.categories.map((category) => ({
+        ...category,
+        product_count: counts.get(category.id) ?? category.product_count ?? 0,
+      }))
+      setCategories(nextCategories)
+      setListCache(store.id, 'products', {
+        products: productsRes.data.products,
+        categories: nextCategories,
+      })
+      hasRowsRef.current = true
     } catch (e) {
       setError(getErrorMessage(e, 'Could not load catalog'))
     } finally {
@@ -96,8 +115,25 @@ export default function ProductsPage() {
     </div>
   )
 
+  const listUi = useMemo<ProductsListUi>(
+    () => ({ search, statusFilter }),
+    [search, statusFilter],
+  )
+
+  useListScrollRestore({
+    storeId: store?.id,
+    listKey: 'products',
+    ready: !loading,
+    ui: listUi,
+    rootRef,
+    onRestoreUi: (saved) => {
+      setSearch(saved.search ?? '')
+      setStatusFilter(saved.statusFilter ?? 'all')
+    },
+  })
+
   return (
-    <main className="min-h-full bg-gray-100">
+    <main ref={rootRef} className="min-h-full bg-gray-100">
       <CatalogHeader title="Products" />
       <div className="flex items-center justify-between gap-3 bg-surface px-5 pb-3">
         <div className="flex min-w-0 flex-wrap gap-2">

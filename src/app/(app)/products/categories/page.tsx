@@ -18,8 +18,10 @@ import {
   getCategoryBreadcrumb,
 } from '@/core/lib/category-tree'
 import type { Category } from '@/core/types/category'
+import { getListCache, setListCache } from '@/core/lib/list-scroll-memory'
+import { useListScrollRestore } from '@/hooks/use-list-scroll-restore'
 import { useStore } from '@/providers/store-provider'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 type StatusFilter = 'all' | 'active' | 'unlisted'
 
@@ -29,22 +31,38 @@ const STATUS_TABS: { key: StatusFilter; label: string }[] = [
   { key: 'unlisted', label: 'Unlisted' },
 ]
 
+type CategoriesListCache = {
+  categories: Category[]
+  expandedIds: number[]
+}
+
+type CategoriesListUi = {
+  search: string
+  statusFilter: StatusFilter
+  expandedIds: number[]
+}
+
 export default function CategoriesPage() {
   const { store } = useStore()
-  const [categories, setCategories] = useState<Category[]>([])
-  const [loading, setLoading] = useState(true)
+  const cached = store?.id ? getListCache<CategoriesListCache>(store.id, 'categories') : undefined
+  const [categories, setCategories] = useState<Category[]>(cached?.categories ?? [])
+  const [loading, setLoading] = useState(!cached)
   const [error, setError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [modalOpen, setModalOpen] = useState(false)
-  const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set())
+  const [expandedIds, setExpandedIds] = useState<Set<number>>(
+    () => new Set(cached?.expandedIds ?? []),
+  )
+  const rootRef = useRef<HTMLElement | null>(null)
+  const hasRowsRef = useRef(Boolean(cached))
 
   const loadData = useCallback(async () => {
     if (!store?.id) {
       setLoading(false)
       return
     }
-    setLoading(true)
+    if (!hasRowsRef.current) setLoading(true)
     setError(null)
     try {
       const [categoriesRes, productsRes] = await Promise.all([
@@ -63,7 +81,10 @@ export default function CategoriesPage() {
         product_count: counts.get(category.id) ?? category.product_count ?? 0,
       }))
       setCategories(withCounts)
-      setExpandedIds(defaultExpandedIds(buildCategoryTree(withCounts)))
+      setExpandedIds((prev) =>
+        prev.size > 0 ? prev : defaultExpandedIds(buildCategoryTree(withCounts)),
+      )
+      hasRowsRef.current = true
     } catch (e) {
       setError(getErrorMessage(e, 'Could not load categories'))
     } finally {
@@ -114,6 +135,32 @@ export default function CategoriesPage() {
     })
   }
 
+  useEffect(() => {
+    if (!store?.id || categories.length === 0) return
+    setListCache(store.id, 'categories', {
+      categories,
+      expandedIds: Array.from(expandedIds),
+    })
+  }, [store?.id, categories, expandedIds])
+
+  const listUi = useMemo<CategoriesListUi>(
+    () => ({ search, statusFilter, expandedIds: Array.from(expandedIds) }),
+    [search, statusFilter, expandedIds],
+  )
+
+  useListScrollRestore({
+    storeId: store?.id,
+    listKey: 'categories',
+    ready: !loading,
+    ui: listUi,
+    rootRef,
+    onRestoreUi: (saved) => {
+      setSearch(saved.search ?? '')
+      setStatusFilter(saved.statusFilter ?? 'all')
+      if (saved.expandedIds) setExpandedIds(new Set(saved.expandedIds))
+    },
+  })
+
   const listHeader = (
     <div className="pb-2">
       <SearchBar value={search} onChange={setSearch} placeholder="Search categories…" />
@@ -124,7 +171,7 @@ export default function CategoriesPage() {
   )
 
   return (
-    <main className="min-h-full bg-gray-100">
+    <main ref={rootRef} className="min-h-full bg-gray-100">
       <CatalogHeader
         title="Categories"
         subtitle={`${rootCount} top-level · ${categories.length} total`}

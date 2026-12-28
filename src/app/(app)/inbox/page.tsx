@@ -22,6 +22,8 @@ import {
 import { isAiPaused } from '@/core/lib/inbox-ai'
 import { hasPremiumAccess } from '@/core/lib/subscription'
 import type { ChatListItem } from '@/core/types/chat'
+import { getListCache, setListCache } from '@/core/lib/list-scroll-memory'
+import { useListScrollRestore } from '@/hooks/use-list-scroll-restore'
 import { usePlatformAdmin } from '@/hooks/usePlatformAdmin'
 import { useChatSocket } from '@/providers/chat-socket-provider'
 import { useChatsUnread } from '@/providers/chats-unread-provider'
@@ -33,6 +35,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 type LoadChatsOptions = {
   refresh?: boolean
   silent?: boolean
+}
+
+type InboxListUi = {
+  search: string
+  listFilter: 'all' | 'waiting'
 }
 
 export default function InboxPage() {
@@ -48,14 +55,16 @@ export default function InboxPage() {
     onInstagramConversationUpdated,
     onInstagramMessageNew,
   } = useChatSocket()
+  const cachedItems = store?.id ? getListCache<ChatListItem[]>(store.id, 'inbox') : undefined
   const [search, setSearch] = useState('')
   const [listFilter, setListFilter] = useState<'all' | 'waiting'>('all')
-  const [items, setItems] = useState<ChatListItem[]>([])
-  const [isLoading, setIsLoading] = useState(false)
+  const [items, setItems] = useState<ChatListItem[]>(cachedItems ?? [])
+  const [isLoading, setIsLoading] = useState(!cachedItems)
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
-  const itemsLengthRef = useRef(0)
+  const itemsLengthRef = useRef(cachedItems?.length ?? 0)
   const loadGenerationRef = useRef(0)
+  const rootRef = useRef<HTMLDivElement | null>(null)
 
   const loadChats = useCallback(
     async (options?: boolean | LoadChatsOptions) => {
@@ -100,7 +109,8 @@ export default function InboxPage() {
 
   useEffect(() => {
     itemsLengthRef.current = items.length
-  }, [items.length])
+    if (store?.id) setListCache(store.id, 'inbox', items)
+  }, [items, store?.id])
 
   useEffect(() => {
     void loadChats({ silent: itemsLengthRef.current > 0 })
@@ -215,8 +225,25 @@ export default function InboxPage() {
     router.push(`/inbox/${item.id}?${params.toString()}`)
   }
 
+  const listUi = useMemo<InboxListUi>(
+    () => ({ search, listFilter }),
+    [search, listFilter],
+  )
+
+  useListScrollRestore({
+    storeId: store?.id,
+    listKey: 'inbox',
+    ready: Boolean(store?.id) && (!isLoading || items.length > 0),
+    ui: listUi,
+    rootRef,
+    onRestoreUi: (saved) => {
+      setSearch(saved.search ?? '')
+      setListFilter(saved.listFilter ?? 'all')
+    },
+  })
+
   return (
-    <div className="flex min-h-full flex-col bg-gray-100">
+    <div ref={rootRef} className="flex min-h-full flex-col bg-gray-100">
       <CatalogHeader
         title="Messages"
         subtitle={headerSubtitle}

@@ -4,7 +4,7 @@ import { HeaderOverflow } from '@/components/catalog/HeaderOverflow'
 import { SettingsHeaderButton } from '@/components/catalog/SettingsHeaderButton'
 import { AppLogo } from '@/components/brand/AppLogo'
 import { Heading, Subtitle } from '@/components/ui/Typography'
-import Link from 'next/link'
+import { useHistoryBack } from '@/hooks/use-history-back'
 import type { ReactNode } from 'react'
 
 type Props = {
@@ -28,6 +28,8 @@ export function CatalogHeader({
   subtitleMark = false,
 }: Props) {
   const showBack = Boolean(onBack || backHref)
+  const historyBack = useHistoryBack(backHref ?? '/')
+  const handleBack = onBack ?? historyBack
 
   return (
     <header className="bg-surface px-5 pb-3 pt-1">
@@ -40,22 +42,13 @@ export function CatalogHeader({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1 pr-3">
             {showBack ? (
-              backHref ? (
-                <Link
-                  href={backHref}
-                  className="mb-2 inline-flex items-center gap-1.5 py-1 text-[13px] font-semibold text-gray-500"
-                >
-                  ← Back
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  onClick={onBack}
-                  className="mb-2 inline-flex items-center gap-1.5 py-1 text-[13px] font-semibold text-gray-500"
-                >
-                  ← Back
-                </button>
-              )
+              <button
+                type="button"
+                onClick={handleBack}
+                className="mb-2 inline-flex items-center gap-1.5 py-1 text-[13px] font-semibold text-gray-500"
+              >
+                ← Back
+              </button>
             ) : null}
             <Heading as="h1">{title}</Heading>
             {subtitle ? <Subtitle className="mt-1.5">{subtitle}</Subtitle> : null}
