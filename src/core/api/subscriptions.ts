@@ -40,9 +40,10 @@ export async function startSubscriptionTrial(storeId: number): Promise<{
 
 export async function createSubscriptionCheckout(
   storeId: number,
+  plan: 'silver' | 'gold' = 'gold',
 ): Promise<SubscriptionCheckoutData> {
   const res = await authenticatedFetch<CreateSubscriptionCheckoutResponse>(
-    `${endpoints.subscriptionsCheckout}${storeIdQuery(storeId)}`,
+    `${endpoints.subscriptionsCheckout}${storeIdQuery(storeId)}&plan=${plan}`,
     { method: 'POST' },
   )
   return res.data

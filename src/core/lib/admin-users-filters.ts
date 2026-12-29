@@ -24,6 +24,8 @@ export function hasActiveAdminUsersFilters(filters: AdminUsersFilters): boolean 
 export function planLabel(plan: AdminStorePlan | AdminPlanFilter | null | undefined): string {
   if (!plan) return 'No plan'
   if (plan === 'starter') return 'Starter'
+  if (plan === 'silver') return 'Silver'
+  if (plan === 'gold') return 'Gold'
   if (plan === 'business') return 'Business'
   return 'Enterprise'
 }

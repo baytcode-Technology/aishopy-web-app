@@ -42,7 +42,7 @@ import {
 import { isAiPaused } from '@/core/lib/inbox-ai'
 import { prepareWhatsAppMessagesForDisplay } from '@/core/lib/prepare-whatsapp-messages'
 import { toSocketId } from '@/core/lib/socket-normalize'
-import { hasPremiumAccess } from '@/core/lib/subscription'
+import { hasAiAccess, hasPremiumAccess } from '@/core/lib/subscription'
 import type { ChatChannel, ChatMessage } from '@/core/types/chat'
 import { useChatSocket } from '@/providers/chat-socket-provider'
 import { ChatVoicePlayerProvider } from '@/providers/chat-voice-player-provider'
@@ -255,13 +255,13 @@ function InboxThreadPageInner() {
   }, [store, router])
 
   const chatBoatActive =
-    hasPremiumAccess(store) &&
+    hasAiAccess(store) &&
     store?.ai_auto_reply_enabled === true &&
     replyMode === 'ai' &&
     !isAiPaused(aiPausedUntil)
 
   const aiPausedWhileAuto =
-    hasPremiumAccess(store) &&
+    hasAiAccess(store) &&
     store?.ai_auto_reply_enabled === true &&
     replyMode === 'ai' &&
     isAiPaused(aiPausedUntil)

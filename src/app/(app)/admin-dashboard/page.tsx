@@ -4,7 +4,7 @@ import { DeleteAccountSection } from '@/components/account/DeleteAccountSection'
 import { CustomDomainPanel } from '@/components/admin/CustomDomainPanel'
 import { CatalogHeader } from '@/components/catalog/CatalogHeader'
 import { LockedMenuRow } from '@/components/ui/LockedMenuRow'
-import { hasPremiumAccess } from '@/core/lib/subscription'
+import { hasMarketingAccess, hasPremiumAccess } from '@/core/lib/subscription'
 import { storefrontAddress } from '@/core/lib/storefront'
 import { useStore } from '@/providers/store-provider'
 import { useRouter } from 'next/navigation'
@@ -14,6 +14,7 @@ export default function AdminDashboardPage() {
   const router = useRouter()
   const { store, role } = useStore()
   const premium = hasPremiumAccess(store)
+  const marketing = hasMarketingAccess(store)
   const [domainOpen, setDomainOpen] = useState(false)
 
   useEffect(() => {
@@ -70,10 +71,20 @@ export default function AdminDashboardPage() {
           locked={!premium}
           onLockedPress={goToSubscription}
           label="Chat Boat"
-          value="Smart assistant for your store"
+          value="Preset replies, or AI on Gold"
           icon="magic"
           showChevron
           onPress={() => router.push('/chat-boat')}
+        />
+
+        <LockedMenuRow
+          locked={!marketing}
+          onLockedPress={goToSubscription}
+          label="WhatsApp marketing"
+          value="Send approved templates"
+          icon="whatsapp"
+          showChevron
+          onPress={() => router.push('/whatsapp-marketing')}
         />
 
         <LockedMenuRow

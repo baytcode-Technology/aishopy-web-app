@@ -23,7 +23,7 @@ type Props = {
 type Section = 'hasStore' | 'plan' | 'signedAfter'
 
 const HAS_STORE_OPTIONS: AdminHasStoreFilter[] = ['yes', 'no']
-const PLAN_OPTIONS: AdminPlanFilter[] = ['starter', 'business', 'enterprise']
+const PLAN_OPTIONS: AdminPlanFilter[] = ['starter', 'silver', 'gold', 'business', 'enterprise']
 const SIGNED_OPTIONS: AdminSignedAfterFilter[] = ['7d', '30d', '90d']
 
 export function AdminUsersFilterModal({ open, filters, onClose, onApply }: Props) {

@@ -69,7 +69,7 @@ export function PlanCard({
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="text-[28px] font-extrabold leading-8 text-brand-green">{price}</p>
                   <span className="rounded-full bg-brand-green/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-brand-green">
-                    14 days free
+                    5 days free
                   </span>
                 </div>
               </div>

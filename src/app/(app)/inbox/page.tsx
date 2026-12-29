@@ -20,7 +20,7 @@ import {
   upsertWhatsAppFromConversation,
 } from '@/core/lib/chat-list'
 import { isAiPaused } from '@/core/lib/inbox-ai'
-import { hasPremiumAccess } from '@/core/lib/subscription'
+import { hasAiAccess, hasPremiumAccess } from '@/core/lib/subscription'
 import type { ChatListItem } from '@/core/types/chat'
 import { getListCache, setListCache } from '@/core/lib/list-scroll-memory'
 import { useListScrollRestore } from '@/hooks/use-list-scroll-restore'
@@ -320,7 +320,7 @@ export default function InboxPage() {
                     conversation={{
                       ...item,
                       aiHandling:
-                        hasPremiumAccess(store) &&
+                        hasAiAccess(store) &&
                         store?.ai_auto_reply_enabled === true &&
                         item.replyMode === 'ai' &&
                         !isAiPaused(item.aiPausedUntil),

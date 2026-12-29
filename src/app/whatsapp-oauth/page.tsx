@@ -24,6 +24,8 @@ function WhatsAppOAuthCallback() {
     const parsed = parseOAuthCallbackUrl(href)
     const code = parsed.code ?? searchParams.get('code')
     const state = parsed.state ?? searchParams.get('state')
+    const wabaId = parsed.wabaId ?? searchParams.get('waba_id')
+    const phoneNumberId = parsed.phoneNumberId ?? searchParams.get('phone_number_id')
     const oauthError = parsed.error ?? searchParams.get('error') ?? searchParams.get('error_reason')
 
     if (oauthError) {
@@ -42,13 +44,13 @@ function WhatsAppOAuthCallback() {
       return
     }
 
-    broadcastWhatsAppOAuth({ code, state })
+    broadcastWhatsAppOAuth({ code, state, wabaId, phoneNumberId })
 
     const storeId = loadWhatsAppOAuthStoreId()
     void (async () => {
       try {
-        if (storeId) {
-          await completeWhatsAppOnboarding(storeId, { code, state })
+        if (storeId && code !== 'server-connected') {
+          await completeWhatsAppOnboarding(storeId, { code, state, wabaId, phoneNumberId })
         }
       } catch (e: unknown) {
         setError(getErrorMessage(e, 'Connect failed'))

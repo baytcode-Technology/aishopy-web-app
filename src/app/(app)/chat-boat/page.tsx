@@ -6,9 +6,16 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { MenuIcon } from '@/components/ui/MenuIcons'
 import { Switch } from '@/components/ui/Switch'
-import { fetchInboxAiSettings, updateInboxAiSettings } from '@/core/api/inbox-ai'
+import {
+  createReplyRule,
+  deleteReplyRule,
+  fetchInboxAiSettings,
+  fetchReplyRules,
+  updateInboxAiSettings,
+  type StoreReplyRule,
+} from '@/core/api/inbox-ai'
 import { getErrorMessage } from '@/core/lib/api-error'
-import { hasPremiumAccess } from '@/core/lib/subscription'
+import { hasAiAccess, hasPremiumAccess } from '@/core/lib/subscription'
 import { useStore } from '@/providers/store-provider'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
@@ -28,10 +35,15 @@ export default function ChatBoatPage() {
   const router = useRouter()
   const { store, refreshStore } = useStore()
   const premium = store ? hasPremiumAccess(store) : false
+  const aiAccess = store ? hasAiAccess(store) : false
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [enabled, setEnabled] = useState(false)
+  const [presetEnabled, setPresetEnabled] = useState(false)
+  const [rules, setRules] = useState<StoreReplyRule[]>([])
+  const [matchText, setMatchText] = useState('')
+  const [replyText, setReplyText] = useState('')
   const [hasConsent, setHasConsent] = useState(false)
   const [consentModalOpen, setConsentModalOpen] = useState(false)
   const [pendingConsentEnable, setPendingConsentEnable] = useState(false)
@@ -48,16 +60,20 @@ export default function ChatBoatPage() {
     try {
       const res = await fetchInboxAiSettings(store.id)
       setEnabled(res.data.ai_auto_reply_enabled)
+      setPresetEnabled(Boolean(res.data.preset_replies_enabled))
       setHasConsent(res.data.ai_third_party_consented)
       setLanguage(res.data.ai_language?.trim() || 'English')
       setCustomPrompt(res.data.ai_system_prompt ?? '')
       setOrderConfirmReply(res.data.ai_order_confirm_reply ?? '')
+      if (premium) {
+        setRules(await fetchReplyRules(store.id).catch(() => []))
+      }
     } catch (e) {
       setError(getErrorMessage(e, 'Could not load Chat Boat settings'))
     } finally {
       setLoading(false)
     }
-  }, [store?.id])
+  }, [premium, store?.id])
 
   useEffect(() => {
     void load()
@@ -65,7 +81,7 @@ export default function ChatBoatPage() {
 
   const saveSettings = async (options?: { grantConsent?: boolean }) => {
     if (!store?.id) return
-    if (enabled && !premium) {
+    if ((enabled || presetEnabled) && !premium) {
       router.push('/subscription')
       return
     }
@@ -73,7 +89,10 @@ export default function ChatBoatPage() {
     setError(null)
     try {
       await updateInboxAiSettings(store.id, {
-        ai_auto_reply_enabled: options?.grantConsent ? true : enabled,
+        ...(aiAccess
+          ? { ai_auto_reply_enabled: options?.grantConsent ? true : enabled }
+          : {}),
+        preset_replies_enabled: presetEnabled,
         ai_language: language,
         ai_system_prompt: customPrompt.trim() || null,
         ai_order_confirm_reply: orderConfirmReply.trim() || null,
@@ -148,9 +167,9 @@ export default function ChatBoatPage() {
 
         {!premium ? (
           <div className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
-            <p className="font-semibold text-amber-900">Business plan required</p>
+            <p className="font-semibold text-amber-900">Silver or Gold plan required</p>
             <p className="text-sm text-amber-800">
-              Upgrade to Business to enable Chat Boat auto-replies for your customers.
+              Upgrade to Silver for preset replies, or Gold for AI auto-replies.
             </p>
             <Button label="View plans" variant="outline" onClick={() => router.push('/subscription')} />
           </div>
@@ -166,22 +185,99 @@ export default function ChatBoatPage() {
               <div className="flex items-center justify-between py-1">
                 <div className="min-w-0 flex-1 pr-4">
                   <p className="pl-0.5 text-[11px] font-bold uppercase tracking-[0.12em] text-gray-500">
-                    Auto-reply enabled
+                    Preset replies
                   </p>
                   <p className="mt-0.5 text-xs text-gray-500">
-                    When on, Chat Boat answers customer messages automatically.
+                    Send saved answers when a customer message matches your keywords. No AI.
                   </p>
                 </div>
                 <Switch
-                  value={enabled}
-                  onValueChange={handleToggleEnabled}
+                  value={presetEnabled}
+                  onValueChange={setPresetEnabled}
                   disabled={!premium || saving}
-                  aria-label="Auto-reply enabled"
+                  aria-label="Preset replies enabled"
                   onTrack="primary"
                 />
               </div>
             </div>
 
+            {aiAccess ? (
+            <div className="flex flex-col gap-2 rounded-2xl border border-gray-200 bg-surface p-4">
+              <div className="flex items-center justify-between py-1">
+                <div className="min-w-0 flex-1 pr-4">
+                  <p className="pl-0.5 text-[11px] font-bold uppercase tracking-[0.12em] text-gray-500">
+                    AI auto-reply enabled
+                  </p>
+                  <p className="mt-0.5 text-xs text-gray-500">
+                    Gold uses AI when a message does not match a preset reply.
+                  </p>
+                </div>
+                <Switch
+                  value={enabled}
+                  onValueChange={handleToggleEnabled}
+                  disabled={!aiAccess || saving}
+                  aria-label="AI auto-reply enabled"
+                  onTrack="primary"
+                />
+              </div>
+            </div>
+            ) : null}
+
+            <div className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-surface p-4">
+              <p className="pl-0.5 text-[11px] font-bold uppercase tracking-[0.12em] text-gray-500">
+                Saved answers
+              </p>
+              <Input
+                label="If customer message contains"
+                value={matchText}
+                onChange={(e) => setMatchText(e.target.value)}
+                placeholder="opening time"
+              />
+              <Input
+                label="Reply with"
+                value={replyText}
+                onChange={(e) => setReplyText(e.target.value)}
+                placeholder="We are open 10am to 10pm."
+                multiline
+              />
+              <Button
+                label="Add preset reply"
+                variant="outline"
+                onClick={() => {
+                  if (!store?.id || !matchText.trim() || !replyText.trim()) return
+                  void createReplyRule(store.id, {
+                    match_text: matchText.trim(),
+                    reply_text: replyText.trim(),
+                  })
+                    .then((rule) => {
+                      setRules((current) => [...current, rule])
+                      setMatchText('')
+                      setReplyText('')
+                    })
+                    .catch((e) => setError(getErrorMessage(e, 'Could not save preset reply')))
+                }}
+              />
+              {rules.map((rule) => (
+                <div key={rule.id} className="rounded-xl border border-gray-100 px-3 py-2">
+                  <p className="text-sm font-semibold text-ink">{rule.match_text}</p>
+                  <p className="mt-1 text-sm text-gray-500">{rule.reply_text}</p>
+                  <button
+                    type="button"
+                    className="mt-2 text-xs font-semibold text-[#E11D48]"
+                    onClick={() => {
+                      if (!store?.id) return
+                      void deleteReplyRule(store.id, rule.id)
+                        .then(() => setRules((current) => current.filter((row) => row.id !== rule.id)))
+                        .catch((e) => setError(getErrorMessage(e, 'Could not delete preset reply')))
+                    }}
+                  >
+                    Delete
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            {aiAccess ? (
             <div className="flex flex-col gap-2">
               <p className="pl-0.5 text-[11px] font-bold uppercase tracking-[0.12em] text-gray-500">
                 Default reply language
@@ -208,6 +304,7 @@ export default function ChatBoatPage() {
                 ))}
               </div>
             </div>
+            ) : null}
 
             <Input
               label="Order confirmation reply"
@@ -224,6 +321,8 @@ export default function ChatBoatPage() {
               Send on WhatsApp.
             </p>
 
+            {aiAccess ? (
+              <>
             <Input
               label="Custom instructions (optional)"
               value={customPrompt}
@@ -239,6 +338,8 @@ export default function ChatBoatPage() {
               can take over any chat manually from the inbox. Third-party AI providers process
               customer messages only to generate replies — see consent when enabling.
             </p>
+              </>
+            ) : null}
 
             <Button label="Save settings" loading={saving} onClick={() => void handleSave()} />
           </>

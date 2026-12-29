@@ -15,6 +15,8 @@ export const WHATSAPP_OAUTH_STORE_KEY = 'aishopy_whatsapp_oauth_store_id'
 export type WhatsAppAuthSessionResult = {
   code: string
   state: string | null
+  wabaId: string | null
+  phoneNumberId: string | null
 }
 
 export type WhatsAppAuthSessionError =
@@ -26,12 +28,16 @@ export type WhatsAppOAuthMessage = {
   code?: string | null
   state?: string | null
   error?: string | null
+  wabaId?: string | null
+  phoneNumberId?: string | null
 }
 
 export function parseOAuthCallbackUrl(url: string): {
   code: string | null
   error: string | null
   state: string | null
+  wabaId: string | null
+  phoneNumberId: string | null
 } {
   try {
     const parsed = new URL(url)
@@ -45,9 +51,12 @@ export function parseOAuthCallbackUrl(url: string): {
         parsed.searchParams.get('error_reason') ??
         hashParams.get('error'),
       state: parsed.searchParams.get('state') ?? hashParams.get('state'),
+      wabaId: parsed.searchParams.get('waba_id') ?? parsed.searchParams.get('wabaId'),
+      phoneNumberId:
+        parsed.searchParams.get('phone_number_id') ?? parsed.searchParams.get('phoneNumberId'),
     }
   } catch {
-    return { code: null, error: null, state: null }
+    return { code: null, error: null, state: null, wabaId: null, phoneNumberId: null }
   }
 }
 
@@ -84,14 +93,20 @@ export function openWhatsAppEmbeddedSignupAuthSession(input: {
     giveUpMs: 10 * 60 * 1000,
     giveUpResult: dismissed,
     onMessage: (raw, finish) => {
-      const data = raw as WhatsAppOAuthMessage | null
+      const data = raw as (WhatsAppOAuthMessage & { type?: string }) | null
       if (!data) return
+      if (data.type && data.type !== 'whatsapp-oauth') return
       if (data.error) {
         finish({ type: 'error', message: data.error })
         return
       }
       if (data.code) {
-        finish({ code: data.code, state: data.state ?? null })
+        finish({
+          code: data.code,
+          state: data.state ?? null,
+          wabaId: data.wabaId ?? null,
+          phoneNumberId: data.phoneNumberId ?? null,
+        })
       }
     },
     onTick: (popup, finish) => {

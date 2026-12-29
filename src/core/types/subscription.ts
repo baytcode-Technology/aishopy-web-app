@@ -5,7 +5,7 @@ export type RazorpaySubscriptionCheckout = {
   order_id: string
   amount: number
   currency: string
-  plan: 'business'
+  plan: 'silver' | 'gold' | 'business'
   store_name: string
   is_trial: boolean
   regular_amount: number
@@ -17,7 +17,7 @@ export type PaddleSubscriptionCheckout = {
   checkout_url: string
   amount: number
   currency: string
-  plan: 'business'
+  plan: 'silver' | 'gold' | 'business'
   store_name: string
   is_trial: boolean
   regular_amount: number
@@ -33,7 +33,8 @@ export function isPaddleCheckout(
   return checkout.provider === 'paddle'
 }
 
-export type SubscriptionPricingData = {
+export type SubscriptionPlanQuote = {
+  plan: 'silver' | 'gold'
   trial_eligible: boolean
   currency: 'INR' | 'USD'
   charge_amount: number
@@ -43,7 +44,15 @@ export type SubscriptionPricingData = {
   is_trial: boolean
   price_label: string
   compare_at_label: string
+}
+
+export type SubscriptionPricingData = SubscriptionPlanQuote & {
+  trial_days?: number
   checkout_provider?: 'razorpay' | 'paddle'
+  plans?: {
+    silver: SubscriptionPlanQuote
+    gold: SubscriptionPlanQuote
+  }
 }
 
 export type CreateSubscriptionCheckoutResponse = {

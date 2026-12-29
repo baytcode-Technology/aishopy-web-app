@@ -3,11 +3,23 @@ import { endpoints } from '@/core/api/endpoints'
 
 export type InboxAiSettings = {
   ai_auto_reply_enabled: boolean
+  preset_replies_enabled: boolean
   ai_system_prompt: string | null
   ai_language: string | null
   ai_order_confirm_reply: string | null
   ai_third_party_consented: boolean
   premium: boolean
+  ai_access: boolean
+  marketing_access: boolean
+}
+
+export type StoreReplyRule = {
+  id: number
+  store_id: number
+  match_text: string
+  reply_text: string
+  enabled: boolean
+  sort_order: number
 }
 
 export type InboxAiSettingsResponse = {
@@ -24,6 +36,7 @@ export async function updateInboxAiSettings(
   storeId: number,
   payload: Partial<{
     ai_auto_reply_enabled: boolean
+    preset_replies_enabled: boolean
     ai_system_prompt: string | null
     ai_language: string | null
     ai_order_confirm_reply: string | null
@@ -34,6 +47,31 @@ export async function updateInboxAiSettings(
     method: 'PATCH',
     body: JSON.stringify(payload),
   })
+}
+
+export async function fetchReplyRules(storeId: number): Promise<StoreReplyRule[]> {
+  const res = await authenticatedFetch<{ success: boolean; data: { rules: StoreReplyRule[] } }>(
+    `${endpoints.inboxAiSettings(storeId).replace('/settings', '/reply-rules')}`,
+  )
+  return res.data.rules
+}
+
+export async function createReplyRule(
+  storeId: number,
+  payload: { match_text: string; reply_text: string },
+): Promise<StoreReplyRule> {
+  const res = await authenticatedFetch<{ success: boolean; data: { rule: StoreReplyRule } }>(
+    endpoints.inboxAiSettings(storeId).replace('/settings', '/reply-rules'),
+    { method: 'POST', body: JSON.stringify(payload) },
+  )
+  return res.data.rule
+}
+
+export async function deleteReplyRule(storeId: number, ruleId: number): Promise<void> {
+  await authenticatedFetch(
+    `${endpoints.inboxAiSettings(storeId).replace('/settings', `/reply-rules/${ruleId}`)}`,
+    { method: 'DELETE' },
+  )
 }
 
 export async function setChatReplyMode(input: {
