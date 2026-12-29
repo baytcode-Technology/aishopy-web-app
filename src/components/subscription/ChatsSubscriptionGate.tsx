@@ -204,8 +204,7 @@ export function ChatsSubscriptionGate({ onViewPlans }: Props) {
           Inbox
         </h2>
         <p className="mt-3 text-[15px] leading-6 text-gray-500">
-          Upgrade to Business to manage customer conversations, automate replies, and grow sales
-          from chat.
+          Upgrade to Silver or Gold to manage customer conversations and grow sales from chat.
         </p>
 
         <div className="mt-6 flex w-full flex-col gap-2.5 text-left">

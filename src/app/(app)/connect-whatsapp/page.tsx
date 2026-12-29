@@ -11,6 +11,7 @@ import {
   getWhatsAppConnectUrl,
   offboardWhatsApp,
   triggerWhatsAppSync,
+  waitForWhatsAppConnection,
   type WhatsAppConnectionStatus,
   type WhatsAppSyncJob,
 } from '@/core/api/whatsapp-connect'
@@ -139,19 +140,34 @@ export default function ConnectWhatsAppPage() {
 
       if (oauthRunRef.current !== runId) return
 
+      const stillThisRun = () => oauthRunRef.current === runId
+      const showConnected = (status: WhatsAppConnectionStatus) => {
+        setConnection(status)
+        setPhase('connected')
+        setHistoryCleared(false)
+        setNotice(
+          status.sync_jobs.length === 0
+            ? 'WhatsApp connected — Number linked. If contact sync has not started, follow the steps on this screen, then tap Retry sync.'
+            : 'WhatsApp connected — Your number is linked to AiShopy',
+        )
+      }
+
       if ('type' in authResult) {
         if (authResult.type === 'cancelled' || authResult.type === 'dismissed') {
-          const status = await refreshStatus()
+          // Phone Meta tabs often never return a code; the webhook may still be connecting.
+          setPhase('oauth')
+          const status = await waitForWhatsAppConnection(store.id, {
+            shouldContinue: stillThisRun,
+          })
+          if (!stillThisRun()) return
           if (status?.connected) {
-            setPhase('connected')
-            setHistoryCleared(false)
-            setNotice('WhatsApp connected — Your number is linked to AiShopy')
+            showConnected(status)
             return
           }
           setPhase('disconnected')
           if (authResult.type === 'dismissed') {
             setError(
-              'Connection not finished: Meta did not return an authorization code. Close any leftover browser tab and tap Connect WhatsApp again.',
+              'Connection not finished: Finish all Meta steps, wait about a minute, then reopen Connect WhatsApp.',
             )
           }
           return
@@ -161,29 +177,50 @@ export default function ConnectWhatsAppPage() {
         return
       }
 
+      if (authResult.code === 'server-connected') {
+        const status =
+          (await refreshStatus()) ??
+          (await waitForWhatsAppConnection(store.id, { shouldContinue: stillThisRun }))
+        if (!stillThisRun()) return
+        if (status?.connected) {
+          showConnected(status)
+          return
+        }
+        setPhase('disconnected')
+        setError('Connection not completed: Finish signup in Meta or tap Connect WhatsApp to try again.')
+        return
+      }
+
       await completeWhatsAppOnboarding(store.id, {
         code: authResult.code,
         state: authResult.state,
+        wabaId: authResult.wabaId,
+        phoneNumberId: authResult.phoneNumberId,
       })
 
       const status = await refreshStatus()
+      if (!stillThisRun()) return
 
       if (status?.connected) {
-        setPhase('connected')
-        setHistoryCleared(false)
-        if (status.sync_jobs.length === 0) {
-          setNotice(
-            'WhatsApp connected — Number linked. If contact sync has not started, follow the steps on this screen, then tap Retry sync.',
-          )
-        } else {
-          setNotice('WhatsApp connected — Your number is linked to AiShopy')
-        }
+        showConnected(status)
       } else {
         setPhase('disconnected')
         setError('Connection not completed: Finish signup in Meta or tap Connect WhatsApp to try again.')
       }
     } catch (e: unknown) {
       if (oauthRunRef.current !== runId) return
+      const status = await waitForWhatsAppConnection(store.id, {
+        timeoutMs: 20_000,
+        shouldContinue: () => oauthRunRef.current === runId,
+      })
+      if (oauthRunRef.current !== runId) return
+      if (status?.connected) {
+        setConnection(status)
+        setPhase('connected')
+        setHistoryCleared(false)
+        setNotice('WhatsApp connected — Your number is linked to AiShopy')
+        return
+      }
       setPhase('error')
       setError(`Connect failed: ${getErrorMessage(e, 'Unknown error')}`)
     }

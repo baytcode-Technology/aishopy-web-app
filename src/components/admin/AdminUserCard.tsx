@@ -4,7 +4,7 @@ import type { AdminStorePlan, PlatformAdminUserCard } from '@/core/types/platfor
 function planBadgeClass(plan: AdminStorePlan | null, premiumActive: boolean): string {
   if (!plan) return 'bg-gray-100 text-gray-600'
   if (plan === 'enterprise') return 'bg-ink text-white'
-  if (plan === 'business') {
+  if (plan === 'business' || plan === 'silver' || plan === 'gold') {
     return premiumActive ? 'bg-[#E8F8EC] text-brand-green' : 'bg-amber-50 text-amber-800'
   }
   return 'bg-gray-100 text-gray-600'

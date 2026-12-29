@@ -94,6 +94,38 @@ export async function fetchWhatsAppConnectionStatus(
   )
 }
 
+/** Meta's phone tab often never returns a code; the server still connects via webhook. */
+export async function waitForWhatsAppConnection(
+  storeId: number,
+  options: {
+    timeoutMs?: number
+    intervalMs?: number
+    shouldContinue?: () => boolean
+  } = {},
+): Promise<WhatsAppConnectionStatus | null> {
+  const timeoutMs = options.timeoutMs ?? 90_000
+  const intervalMs = options.intervalMs ?? 2_500
+  const deadline = Date.now() + timeoutMs
+
+  while (Date.now() < deadline) {
+    if (options.shouldContinue && !options.shouldContinue()) return null
+    try {
+      const res = await fetchWhatsAppConnectionStatus(storeId)
+      if (res.data.connected) return res.data
+    } catch {
+      // keep waiting; Meta's webhook may still be finishing
+    }
+    await new Promise((resolve) => setTimeout(resolve, intervalMs))
+  }
+
+  try {
+    const res = await fetchWhatsAppConnectionStatus(storeId)
+    return res.data
+  } catch {
+    return null
+  }
+}
+
 export type WhatsAppOffboardResponse = {
   success: boolean
   message: string

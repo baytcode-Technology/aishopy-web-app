@@ -60,6 +60,7 @@ export function openAuthPopup<T>(input: {
       window.clearInterval(timer)
       if (giveUp) window.clearTimeout(giveUp)
       channel.close()
+      window.removeEventListener('message', onWindowMessage)
       try {
         popup.close()
       } catch {
@@ -68,9 +69,14 @@ export function openAuthPopup<T>(input: {
       resolve(result)
     }
 
+    const onWindowMessage = (event: MessageEvent) => {
+      input.onMessage(event.data, finish)
+    }
+
     channel.onmessage = (event: MessageEvent) => {
       input.onMessage(event.data, finish)
     }
+    window.addEventListener('message', onWindowMessage)
 
     timer = window.setInterval(() => {
       input.onTick(popup, finish)

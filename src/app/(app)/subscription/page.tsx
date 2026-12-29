@@ -19,16 +19,18 @@ import {
 import { getErrorMessage } from '@/core/lib/api-error'
 import { PRIVACY_POLICY_URL, TERMS_OF_USE_URL } from '@/core/lib/support-contact'
 import {
-  BUSINESS_FEATURES,
+  GOLD_FEATURES,
+  SILVER_FEATURES,
   STARTER_FEATURES,
   formatSubscriptionExpiry,
-  getBusinessAfterTrialLabel,
-  getBusinessPriceLabel,
+  getGoldAfterTrialLabel,
+  getPlanPriceLabel,
   getTrialContinueCopy,
   getPlanLabel,
   getStorePlan,
   hasPremiumAccess,
   isCurrentPlan,
+  type PaidCheckoutPlan,
   type SubscriptionPlan,
 } from '@/core/lib/subscription'
 import { useAuth } from '@/providers/auth-provider'
@@ -50,12 +52,15 @@ export default function SubscriptionPage() {
   const premium = hasPremiumAccess(store)
   const currentPlan = getStorePlan(store)
   const expiryLabel = formatSubscriptionExpiry(store?.subscription_expires_at)
-  const onBusinessPlan = isCurrentPlan(store, 'business')
+  const onSilverPlan = isCurrentPlan(store, 'silver')
+  const onGoldPlan = isCurrentPlan(store, 'gold') || isCurrentPlan(store, 'business')
   const onStarterPlan = isCurrentPlan(store, 'starter')
+  const checkoutPlan: PaidCheckoutPlan = selectedPlan === 'silver' ? 'silver' : 'gold'
 
   const trialOffer = !premium && Boolean(pricing?.trial_eligible)
-  const businessPrice = getBusinessPriceLabel(store)
-  const businessTone = trialOffer ? ('trial-offer' as const) : ('default' as const)
+  const silverPrice = getPlanPriceLabel('silver', store)
+  const goldPrice = getPlanPriceLabel('gold', store)
+  const goldTone = trialOffer ? ('trial-offer' as const) : ('default' as const)
 
   useEffect(() => {
     setSelectedPlan(currentPlan)
@@ -104,13 +109,13 @@ export default function SubscriptionPage() {
     setError(null)
     setSubscribing(true)
     try {
-      if (pricing?.trial_eligible) {
+      if (checkoutPlan === 'gold' && pricing?.trial_eligible) {
         await startSubscriptionTrial(store.id)
         await refreshStore()
         router.replace('/subscription-success')
         return
       }
-      const checkout = await createSubscriptionCheckout(store.id)
+      const checkout = await createSubscriptionCheckout(store.id, checkoutPlan)
       if (isPaddleCheckout(checkout)) {
         window.location.assign(checkout.checkout_url)
         return
@@ -146,9 +151,9 @@ export default function SubscriptionPage() {
     }
   }
 
-  const subscribeLabel = pricing?.trial_eligible ? 'Start 14-day free trial' : 'Subscribe'
+  const subscribeLabel =
+    checkoutPlan === 'gold' && pricing?.trial_eligible ? 'Start 5-day free trial' : 'Subscribe'
   const showPlanCards = premium || !pricingLoading
-  const businessPriceLabel = businessPrice ?? getBusinessPriceLabel(store)
 
   return (
     <main className="min-h-full bg-gray-100">
@@ -211,27 +216,47 @@ export default function SubscriptionPage() {
             ) : null}
 
             <PlanCard
-              emoji="🚀"
-              title="AiShopy Business"
-              price={businessPriceLabel}
-              subtitle={
-                premium ? undefined : trialOffer ? getBusinessAfterTrialLabel(store) : 'Everything in Starter +'
-              }
-              features={BUSINESS_FEATURES}
-              selected={selectedPlan === 'business'}
-              tone={businessTone}
-              isCurrent={onBusinessPlan}
-              onPress={() => setSelectedPlan('business')}
+              emoji="🥈"
+              title="Silver"
+              price={silverPrice}
+              subtitle="Inbox, storefront, and preset replies"
+              features={SILVER_FEATURES}
+              selected={selectedPlan === 'silver'}
+              isCurrent={onSilverPlan}
+              onPress={() => setSelectedPlan('silver')}
               footer={
-                onBusinessPlan ? (
+                onSilverPlan || (!premium && selectedPlan === 'silver') ? (
                   <Button
-                    label="Renew plan"
+                    label={onSilverPlan ? 'Renew Silver' : 'Subscribe to Silver'}
                     onClick={() => void handleSubscribe()}
                     loading={subscribing}
                   />
-                ) : !premium ? (
+                ) : null
+              }
+            />
+
+            <PlanCard
+              emoji="🥇"
+              title="Gold"
+              price={goldPrice}
+              subtitle={
+                premium ? undefined : trialOffer ? getGoldAfterTrialLabel(store) : 'AI replies, marketing, and more staff'
+              }
+              features={GOLD_FEATURES}
+              selected={selectedPlan === 'gold' || selectedPlan === 'business'}
+              tone={goldTone}
+              isCurrent={onGoldPlan}
+              onPress={() => setSelectedPlan('gold')}
+              footer={
+                onGoldPlan || (!premium && (selectedPlan === 'gold' || selectedPlan === 'business' || selectedPlan === 'starter')) ? (
                   <Button
-                    label={subscribeLabel}
+                    label={onGoldPlan ? 'Renew Gold' : subscribeLabel}
+                    onClick={() => void handleSubscribe()}
+                    loading={subscribing}
+                  />
+                ) : selectedPlan === 'gold' ? (
+                  <Button
+                    label="Upgrade to Gold"
                     onClick={() => void handleSubscribe()}
                     loading={subscribing}
                   />
@@ -246,7 +271,8 @@ export default function SubscriptionPage() {
             <p className="text-[13px] leading-5 text-gray-500">{getTrialContinueCopy(store, false)}</p>
           ) : null}
           <p className="text-[13px] leading-5 text-gray-500">
-            Subscription: AiShopy Business. Length: 1 month. Price: {businessPriceLabel}.
+            Subscription: AiShopy {checkoutPlan === 'silver' ? 'Silver' : 'Gold'}. Length: 1 month. Price:{' '}
+            {checkoutPlan === 'silver' ? silverPrice : goldPrice}.
           </p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <a
@@ -292,7 +318,7 @@ export default function SubscriptionPage() {
         customerEmail={user?.email}
         customerPhone={store?.whatsapp_number ?? undefined}
         customerName={store?.name}
-        description="Business plan — 1 month"
+        description={`${checkoutPlan === 'silver' ? 'Silver' : 'Gold'} plan — 1 month`}
         onSuccess={(payment) => void handlePaymentSuccess(payment)}
         onDismiss={() => setCheckoutSession(null)}
       />

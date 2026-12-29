@@ -50,6 +50,7 @@ const SETTINGS_STACK = [
   '/subscription',
   '/subscription-success',
   '/chat-boat',
+  '/whatsapp-marketing',
   '/help-center',
   '/platform-support-inbox',
   '/platform-support',

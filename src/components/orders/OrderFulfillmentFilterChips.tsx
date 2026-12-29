@@ -7,23 +7,23 @@ import {
 
 type Props = {
   visible: OrderFulfillmentChip[]
-  selected: OrderFulfillmentChip[]
-  onToggle: (chip: OrderFulfillmentChip) => void
+  selected: OrderFulfillmentChip | null
+  onSelect: (chip: OrderFulfillmentChip) => void
 }
 
-export function OrderFulfillmentFilterChips({ visible, selected, onToggle }: Props) {
+export function OrderFulfillmentFilterChips({ visible, selected, onSelect }: Props) {
   if (visible.length === 0) return null
 
   return (
     <div className="flex flex-wrap items-center gap-2 px-4 pb-2">
       {ORDER_FULFILLMENT_CHIPS.filter((chip) => visible.includes(chip.id)).map((chip) => {
-        const active = selected.includes(chip.id)
+        const active = selected === chip.id
         return (
           <button
             key={chip.id}
             type="button"
             aria-pressed={active}
-            onClick={() => onToggle(chip.id)}
+            onClick={() => onSelect(chip.id)}
             className={`h-8 rounded-full border px-3.5 text-[12px] font-semibold ${
               active
                 ? 'border-ink bg-ink text-surface'

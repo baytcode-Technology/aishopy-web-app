@@ -9,7 +9,7 @@ export function filterOrdersList(
   orders: Order[],
   query: string,
   filters: OrderFilters,
-  fulfillmentChips: OrderFulfillmentChip[] = [],
+  fulfillmentChip: OrderFulfillmentChip | null = null,
 ): Order[] {
   const q = query.trim().toLowerCase()
 
@@ -36,10 +36,7 @@ export function filterOrdersList(
     ) {
       return false
     }
-    if (
-      fulfillmentChips.length > 0 &&
-      !fulfillmentChips.some((chip) => orderMatchesFulfillmentChip(order, chip))
-    ) {
+    if (fulfillmentChip && !orderMatchesFulfillmentChip(order, fulfillmentChip)) {
       return false
     }
 

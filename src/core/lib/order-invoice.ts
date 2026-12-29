@@ -118,6 +118,14 @@ export function countOrderItems(items: OrderItem[]): number {
   return items.reduce((sum, item) => sum + item.quantity, 0)
 }
 
+function addressText(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+function sameAddressText(left: string, right: string): boolean {
+  return left.length > 0 && right.length > 0 && left.toLowerCase() === right.toLowerCase()
+}
+
 export function formatShippingAddress(
   address: CreateOrderShippingAddress | Record<string, unknown> | null | undefined
 ): string[] {
@@ -126,19 +134,26 @@ export function formatShippingAddress(
   const a = address as CreateOrderShippingAddress
   const lines: string[] = []
 
-  if (a.name?.trim()) lines.push(a.name.trim())
+  const name = addressText(a.name)
+  if (name) lines.push(name)
 
-  if (a.landmark?.trim()) lines.push(a.landmark.trim())
-  if (a.address?.trim()) lines.push(a.address.trim())
+  const landmark = addressText(a.landmark)
+  const street = addressText(a.address)
+  if (landmark) lines.push(landmark)
+  if (street && !sameAddressText(street, landmark)) lines.push(street)
 
-  const locality = [a.city, a.district, a.state, a.region].filter(Boolean).join(', ')
+  const locality = [a.city, a.district, a.state, a.region]
+    .map(addressText)
+    .filter(Boolean)
+    .join(', ')
   if (locality) lines.push(locality)
-  if (a.postcode?.trim()) lines.push(a.postcode.trim())
+  const postcode = addressText(a.postcode)
+  if (postcode) lines.push(postcode)
   if (typeof a.lat === 'number' && typeof a.lng === 'number') {
     lines.push(`Map: ${a.lat.toFixed(5)}, ${a.lng.toFixed(5)}`)
   }
 
-  const phone = a.phone_number?.trim() || a.whatsapp_number?.trim()
+  const phone = addressText(a.phone_number) || addressText(a.whatsapp_number)
   if (phone) lines.push(phone)
 
   return lines

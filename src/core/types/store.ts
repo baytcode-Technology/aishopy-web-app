@@ -52,7 +52,8 @@ export type Store = {
   ai_auto_reply_enabled?: boolean
   industry: string | null
   is_active: boolean
-  subscription_plan?: 'starter' | 'business' | 'enterprise'
+  subscription_plan?: 'starter' | 'silver' | 'gold' | 'business' | 'enterprise'
+  preset_replies_enabled?: boolean
   subscription_expires_at?: string | null
   product_count?: number
   order_count?: number

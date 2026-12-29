@@ -1,9 +1,11 @@
 import type { Store } from '@/core/types/store'
 
-export type SubscriptionPlan = 'starter' | 'business' | 'enterprise'
+export type SubscriptionPlan = 'starter' | 'silver' | 'gold' | 'business' | 'enterprise'
+export type PaidCheckoutPlan = 'silver' | 'gold'
 
 export const FREE_PRODUCT_LIMIT = 20
 export const FREE_ORDER_LIMIT = 50
+export const GOLD_TRIAL_DAYS = 5
 
 export const STARTER_FEATURES = [
   `${FREE_ORDER_LIMIT} orders / month`,
@@ -14,18 +16,27 @@ export const STARTER_FEATURES = [
   'Order management',
 ] as const
 
-export const BUSINESS_FEATURES = [
+export const SILVER_FEATURES = [
   'Unlimited orders',
   'Unlimited products',
   'WhatsApp inbox integration',
   'Instagram inbox integration',
-  'AI auto replies',
-  'AI product recommendations',
+  'Preset keyword replies',
   'Customer CRM & tags',
   'Custom domain',
-  '4 staff accounts',
+  '6 staff accounts',
+] as const
+
+export const GOLD_FEATURES = [
+  'Everything in Silver',
+  'AI auto replies',
+  'AI product recommendations',
+  'WhatsApp marketing',
+  '12 staff accounts',
   'Priority support',
 ] as const
+
+export const BUSINESS_FEATURES = GOLD_FEATURES
 
 export const ENTERPRISE_FEATURES = [
   'Dedicated account manager',
@@ -34,6 +45,8 @@ export const ENTERPRISE_FEATURES = [
 
 const PLAN_LABELS: Record<SubscriptionPlan, string> = {
   starter: 'Starter',
+  silver: 'Silver',
+  gold: 'Gold',
   business: 'Business',
   enterprise: 'Enterprise',
 }
@@ -62,8 +75,20 @@ export function getPlanLabel(plan: SubscriptionPlan): string {
   return PLAN_LABELS[plan]
 }
 
+export function isPaidPlan(plan: SubscriptionPlan): boolean {
+  return plan === 'silver' || plan === 'gold' || plan === 'business' || plan === 'enterprise'
+}
+
+export function isAiPlan(plan: SubscriptionPlan): boolean {
+  return plan === 'gold' || plan === 'business' || plan === 'enterprise'
+}
+
+export function isMarketingPlan(plan: SubscriptionPlan): boolean {
+  return plan === 'gold' || plan === 'enterprise'
+}
+
 export function isPremiumPlan(plan: SubscriptionPlan): boolean {
-  return plan === 'business' || plan === 'enterprise'
+  return isPaidPlan(plan)
 }
 
 export function isSubscriptionExpired(expiresAt: string | null | undefined): boolean {
@@ -71,35 +96,67 @@ export function isSubscriptionExpired(expiresAt: string | null | undefined): boo
   return Date.now() > getSubscriptionExpiryEndMs(expiresAt)
 }
 
-export function hasPremiumAccess(
+function hasActivePlan(
   store: Pick<Store, 'subscription_plan' | 'subscription_expires_at'> | null | undefined,
+  allowed: (plan: SubscriptionPlan) => boolean,
 ): boolean {
   if (!store) return false
   const plan = store.subscription_plan ?? 'starter'
-  if (!isPremiumPlan(plan)) return false
+  if (!allowed(plan)) return false
+  if (plan === 'enterprise') return true
   return !isSubscriptionExpired(store.subscription_expires_at)
+}
+
+export function hasPremiumAccess(
+  store: Pick<Store, 'subscription_plan' | 'subscription_expires_at'> | null | undefined,
+): boolean {
+  return hasActivePlan(store, isPaidPlan)
+}
+
+export function hasAiAccess(
+  store: Pick<Store, 'subscription_plan' | 'subscription_expires_at'> | null | undefined,
+): boolean {
+  return hasActivePlan(store, isAiPlan)
+}
+
+export function hasMarketingAccess(
+  store: Pick<Store, 'subscription_plan' | 'subscription_expires_at'> | null | undefined,
+): boolean {
+  return hasActivePlan(store, isMarketingPlan)
 }
 
 export function isIndiaStore(store: Pick<Store, 'country'> | null | undefined): boolean {
   return store?.country === 'India'
 }
 
+export function getPlanPriceLabel(
+  plan: PaidCheckoutPlan,
+  store: Pick<Store, 'country'> | null | undefined,
+): string {
+  if (plan === 'silver') return isIndiaStore(store) ? '₹699 / month' : '$14 / month'
+  return isIndiaStore(store) ? '₹1499 / month' : '$30 / month'
+}
+
 export function getBusinessPriceLabel(store: Pick<Store, 'country'> | null | undefined): string {
-  return isIndiaStore(store) ? '₹999 / month' : '$20 / month'
+  return getPlanPriceLabel('gold', store)
+}
+
+export function getGoldAfterTrialLabel(store: Pick<Store, 'country'> | null | undefined): string {
+  return isIndiaStore(store) ? 'Then ₹1499/month' : 'Then $30/month'
 }
 
 export function getBusinessAfterTrialLabel(store: Pick<Store, 'country'> | null | undefined): string {
-  return isIndiaStore(store) ? 'Then ₹999/month' : 'Then $20/month'
+  return getGoldAfterTrialLabel(store)
 }
 
 export function getTrialContinueCopy(
   store: Pick<Store, 'country'> | null | undefined,
   apple: boolean,
 ): string {
-  const price = isIndiaStore(store) ? '₹999/month' : '$20/month'
+  const price = isIndiaStore(store) ? '₹1499/month' : '$30/month'
   return apple
-    ? `After 14 days, Apple charges ${price} unless you cancel.`
-    : `No charge today. After 14 days, continue at ${price}.`
+    ? `After 5 days, Apple charges ${price} unless you cancel.`
+    : `No charge today. After 5 days, continue at ${price} on Gold, or choose Silver.`
 }
 
 export function getStorePlan(
@@ -136,6 +193,6 @@ export type ChatGateIcon = 'whatsapp' | 'instagram' | 'robot' | 'chart'
 export const CHAT_GATE_FEATURES: readonly { icon: ChatGateIcon; label: string }[] = [
   { icon: 'whatsapp', label: 'WhatsApp inbox integration' },
   { icon: 'instagram', label: 'Instagram inbox integration' },
-  { icon: 'robot', label: 'AI auto replies' },
-  { icon: 'chart', label: 'AI product recommendations' },
+  { icon: 'robot', label: 'Preset replies on Silver, AI replies on Gold' },
+  { icon: 'chart', label: 'AI product recommendations on Gold' },
 ]

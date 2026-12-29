@@ -1,7 +1,7 @@
 export type AdminHasStoreFilter = 'yes' | 'no'
-export type AdminPlanFilter = 'starter' | 'business' | 'enterprise'
+export type AdminPlanFilter = 'starter' | 'silver' | 'gold' | 'business' | 'enterprise'
 export type AdminSignedAfterFilter = '7d' | '30d' | '90d'
-export type AdminStorePlan = 'starter' | 'business' | 'enterprise'
+export type AdminStorePlan = 'starter' | 'silver' | 'gold' | 'business' | 'enterprise'
 
 export type PlatformAdminUserCard = {
   id: string
@@ -57,7 +57,7 @@ export type PlatformAdminStoreSummary = {
 export type PlatformAdminCheckoutSummary = {
   id: number
   store_id: number
-  plan: 'business' | 'enterprise'
+  plan: 'silver' | 'gold' | 'business' | 'enterprise'
   status: 'pending' | 'paid' | 'failed'
   amount: number
   currency: string

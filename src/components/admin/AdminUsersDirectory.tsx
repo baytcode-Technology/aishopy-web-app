@@ -31,7 +31,11 @@ function parseFilters(params: URLSearchParams): AdminUsersFilters {
   return {
     hasStore: hasStore === 'yes' || hasStore === 'no' ? hasStore : null,
     plan:
-      plan === 'starter' || plan === 'business' || plan === 'enterprise'
+      plan === 'starter' ||
+      plan === 'silver' ||
+      plan === 'gold' ||
+      plan === 'business' ||
+      plan === 'enterprise'
         ? plan
         : plan === 'free'
           ? 'starter'

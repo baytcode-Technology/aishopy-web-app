@@ -14,6 +14,8 @@ import { fetchOrders } from '@/core/api/orders'
 import { getErrorMessage } from '@/core/lib/api-error'
 import { filterOrdersList } from '@/core/lib/filter-orders'
 import {
+  defaultOrderFulfillmentChip,
+  normalizeOrderFulfillmentChip,
   visibleOrderFulfillmentChips,
   type OrderFulfillmentChip,
 } from '@/core/lib/order-fulfillment-filter'
@@ -35,7 +37,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 type OrdersListUi = {
   searchQuery: string
   filters: OrderFilters
-  fulfillmentChips: OrderFulfillmentChip[]
+  fulfillmentChip: OrderFulfillmentChip | null
+  fulfillmentChips?: OrderFulfillmentChip[]
 }
 
 export default function OrdersPage() {
@@ -49,7 +52,7 @@ export default function OrdersPage() {
   const [filterOpen, setFilterOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [filters, setFilters] = useState<OrderFilters>(EMPTY_ORDER_FILTERS)
-  const [fulfillmentChips, setFulfillmentChips] = useState<OrderFulfillmentChip[]>([])
+  const [fulfillmentChip, setFulfillmentChip] = useState<OrderFulfillmentChip | null>('delivery')
   const rootRef = useRef<HTMLElement | null>(null)
   const hasRowsRef = useRef(Boolean(cachedOrders?.length))
 
@@ -97,9 +100,14 @@ export default function OrdersPage() {
     [policies, orders],
   )
 
+  const selectedFulfillmentChip = useMemo(
+    () => normalizeOrderFulfillmentChip(fulfillmentChip, visibleFulfillmentChips),
+    [fulfillmentChip, visibleFulfillmentChips],
+  )
+
   const filteredOrders = useMemo(
-    () => filterOrdersList(orders, searchQuery, filters, fulfillmentChips),
-    [orders, searchQuery, filters, fulfillmentChips],
+    () => filterOrdersList(orders, searchQuery, filters, selectedFulfillmentChip),
+    [orders, searchQuery, filters, selectedFulfillmentChip],
   )
 
   const filtersActive = hasActiveOrderFilters(filters)
@@ -110,15 +118,13 @@ export default function OrdersPage() {
     setFilters((prev) => removeOrderFilterChip(prev, field, value))
   }
 
-  const toggleFulfillmentChip = (chip: OrderFulfillmentChip) => {
-    setFulfillmentChips((prev) =>
-      prev.includes(chip) ? prev.filter((item) => item !== chip) : [...prev, chip],
-    )
+  const selectFulfillmentChip = (chip: OrderFulfillmentChip) => {
+    setFulfillmentChip(chip)
   }
 
   const listUi = useMemo<OrdersListUi>(
-    () => ({ searchQuery, filters, fulfillmentChips }),
-    [searchQuery, filters, fulfillmentChips],
+    () => ({ searchQuery, filters, fulfillmentChip: selectedFulfillmentChip }),
+    [searchQuery, filters, selectedFulfillmentChip],
   )
 
   useListScrollRestore({
@@ -130,7 +136,12 @@ export default function OrdersPage() {
     onRestoreUi: (saved) => {
       setSearchQuery(saved.searchQuery ?? '')
       setFilters(saved.filters ?? EMPTY_ORDER_FILTERS)
-      setFulfillmentChips(saved.fulfillmentChips ?? [])
+      setFulfillmentChip(
+        normalizeOrderFulfillmentChip(
+          saved.fulfillmentChip ?? saved.fulfillmentChips,
+          visibleFulfillmentChips,
+        ) ?? defaultOrderFulfillmentChip(visibleFulfillmentChips),
+      )
     },
   })
 
@@ -167,8 +178,8 @@ export default function OrdersPage() {
 
       <OrderFulfillmentFilterChips
         visible={visibleFulfillmentChips}
-        selected={fulfillmentChips}
-        onToggle={toggleFulfillmentChip}
+        selected={selectedFulfillmentChip}
+        onSelect={selectFulfillmentChip}
       />
 
       <OrderActiveFilterChips
