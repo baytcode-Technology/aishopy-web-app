@@ -6,6 +6,7 @@ import type {
   SocketMessagePayload,
   SocketOrderNewPayload,
   SocketStatusPayload,
+  SocketVoiceTextPayload,
 } from '@/core/lib/socket'
 
 export function toSocketId(value: unknown): number | null {
@@ -41,6 +42,15 @@ export function normalizeStatusPayload(payload: SocketStatusPayload): SocketStat
   const storeId = toSocketId(payload.storeId)
   const conversationId = toSocketId(payload.conversationId)
   if (storeId == null || conversationId == null) return null
+  return { ...payload, storeId, conversationId }
+}
+
+export function normalizeVoiceTextPayload(
+  payload: SocketVoiceTextPayload
+): SocketVoiceTextPayload | null {
+  const storeId = toSocketId(payload.storeId)
+  const conversationId = toSocketId(payload.conversationId)
+  if (storeId == null || conversationId == null || !payload.metaMessageId || !payload.text) return null
   return { ...payload, storeId, conversationId }
 }
 

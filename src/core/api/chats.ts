@@ -474,6 +474,7 @@ function mapMessageFields(
     mediaId,
     mimeType: enriched.mimeType,
     caption: enriched.caption,
+    voiceText: enriched.voiceText,
     mediaUrl:
       directMediaUrl ??
       (mediaId && storeId ? buildWhatsAppMediaUrl(mediaId, storeId) : undefined),

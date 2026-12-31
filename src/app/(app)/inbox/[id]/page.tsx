@@ -123,6 +123,7 @@ function InboxThreadPageInner() {
   const {
     onMessageNew,
     onMessageStatus,
+    onVoiceText,
     onInstagramMessageNew,
     onInboxAiTyping,
     onConversationUpdated,
@@ -531,10 +532,22 @@ function InboxThreadPageInner() {
       )
     })
 
+    const unsubVoiceText = onVoiceText((payload) => {
+      if (toSocketId(payload.conversationId) !== conversationId) return
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.metaMessageId === payload.metaMessageId
+            ? { ...m, voiceText: payload.text }
+            : m,
+        ),
+      )
+    })
+
     return () => {
       unsubWa()
       unsubIg()
       unsubStatus()
+      unsubVoiceText()
     }
   }, [
     conversationId,
@@ -543,6 +556,7 @@ function InboxThreadPageInner() {
     onMessageNew,
     onInstagramMessageNew,
     onMessageStatus,
+    onVoiceText,
     triggerAutoScroll,
   ])
 
