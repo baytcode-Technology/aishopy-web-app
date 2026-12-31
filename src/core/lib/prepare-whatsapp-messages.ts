@@ -24,6 +24,7 @@ export function enrichMessageFromRawPayload(input: {
   mediaId?: string
   mimeType?: string
   caption?: string
+  voiceText?: string
   textBody: string
   reactionEmoji?: string
   reactionTargetId?: string
@@ -71,7 +72,12 @@ export function enrichMessageFromRawPayload(input: {
     else textBody = `[${input.type}]`
   }
 
-  return { mediaId, mimeType, caption, textBody, reactionEmoji, reactionTargetId }
+  const voiceText =
+    input.type === 'audio' && typeof raw?.voice_text === 'string'
+      ? raw.voice_text.trim() || undefined
+      : undefined
+
+  return { mediaId, mimeType, caption, voiceText, textBody, reactionEmoji, reactionTargetId }
 }
 
 /** Attach reaction emojis to target messages; hide standalone reaction rows. */

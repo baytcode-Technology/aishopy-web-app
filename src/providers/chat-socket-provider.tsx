@@ -16,6 +16,7 @@ import {
   type SocketMessagePayload,
   type SocketOrderNewPayload,
   type SocketStatusPayload,
+  type SocketVoiceTextPayload,
 } from '@/core/lib/socket'
 import {
   normalizeConversationPayload,
@@ -25,6 +26,7 @@ import {
   normalizeMessagePayload,
   normalizeOrderPayload,
   normalizeStatusPayload,
+  normalizeVoiceTextPayload,
 } from '@/core/lib/socket-normalize'
 import { ensureValidSession, onTokensRefreshed, SigningOutAbortError } from '@/core/lib/session-manager'
 import { useStore } from '@/providers/store-provider'
@@ -42,6 +44,7 @@ type ChatSocketContextValue = {
   isConnected: boolean
   onMessageNew: (handler: (payload: SocketMessagePayload) => void) => () => void
   onMessageStatus: (handler: (payload: SocketStatusPayload) => void) => () => void
+  onVoiceText: (handler: (payload: SocketVoiceTextPayload) => void) => () => void
   onConversationUpdated: (handler: (payload: SocketConversationPayload) => void) => () => void
   onInstagramMessageNew: (handler: (payload: SocketInstagramMessagePayload) => void) => () => void
   onInstagramConversationUpdated: (
@@ -60,6 +63,7 @@ export function ChatSocketProvider({ children }: { children: ReactNode }) {
   const connectWithTokenRef = useRef<(token: string) => Promise<void>>(async () => {})
   const messageHandlers = useRef(new Set<(payload: SocketMessagePayload) => void>())
   const statusHandlers = useRef(new Set<(payload: SocketStatusPayload) => void>())
+  const voiceTextHandlers = useRef(new Set<(payload: SocketVoiceTextPayload) => void>())
   const conversationHandlers = useRef(new Set<(payload: SocketConversationPayload) => void>())
   const instagramMessageHandlers = useRef(
     new Set<(payload: SocketInstagramMessagePayload) => void>(),
@@ -132,6 +136,11 @@ export function ChatSocketProvider({ children }: { children: ReactNode }) {
         if (!normalized) return
         statusHandlers.current.forEach((handler) => handler(normalized))
       })
+      socket.on(SOCKET_EVENTS.VOICE_TEXT, (payload: SocketVoiceTextPayload) => {
+        const normalized = normalizeVoiceTextPayload(payload)
+        if (!normalized) return
+        voiceTextHandlers.current.forEach((handler) => handler(normalized))
+      })
       socket.on(SOCKET_EVENTS.CONVERSATION_UPDATED, (payload: SocketConversationPayload) => {
         const normalized = normalizeConversationPayload(payload)
         if (!normalized) return
@@ -168,6 +177,7 @@ export function ChatSocketProvider({ children }: { children: ReactNode }) {
         socket.off(SOCKET_EVENTS.STORE_JOINED, handleStoreJoined)
         socket.off(SOCKET_EVENTS.MESSAGE_NEW)
         socket.off(SOCKET_EVENTS.MESSAGE_STATUS)
+        socket.off(SOCKET_EVENTS.VOICE_TEXT)
         socket.off(SOCKET_EVENTS.CONVERSATION_UPDATED)
         socket.off(SOCKET_EVENTS.INSTAGRAM_MESSAGE_NEW)
         socket.off(SOCKET_EVENTS.INSTAGRAM_CONVERSATION_UPDATED)
@@ -256,6 +266,13 @@ export function ChatSocketProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  const onVoiceText = useCallback((handler: (payload: SocketVoiceTextPayload) => void) => {
+    voiceTextHandlers.current.add(handler)
+    return () => {
+      voiceTextHandlers.current.delete(handler)
+    }
+  }, [])
+
   const onConversationUpdated = useCallback((handler: (payload: SocketConversationPayload) => void) => {
     conversationHandlers.current.add(handler)
     return () => {
@@ -302,6 +319,7 @@ export function ChatSocketProvider({ children }: { children: ReactNode }) {
       isConnected: isConnectedRef.current,
       onMessageNew,
       onMessageStatus,
+      onVoiceText,
       onConversationUpdated,
       onInstagramMessageNew,
       onInstagramConversationUpdated,
@@ -311,6 +329,7 @@ export function ChatSocketProvider({ children }: { children: ReactNode }) {
     [
       onMessageNew,
       onMessageStatus,
+      onVoiceText,
       onConversationUpdated,
       onInstagramMessageNew,
       onInstagramConversationUpdated,

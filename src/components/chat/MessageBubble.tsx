@@ -174,6 +174,14 @@ export function MessageBubble({ message, storeId, onLongPress, onForward }: Prop
                 outgoing={outgoing}
               />
             </div>
+            {message.voiceText ? (
+              <div className="px-2.5 pt-1">
+                <p className="text-xs text-gray-500">AI heard</p>
+                <p className="whitespace-pre-wrap break-words text-[15px] leading-[21px] text-ink">
+                  {message.voiceText}
+                </p>
+              </div>
+            ) : null}
             <div className="px-2.5 pb-1">
               <BubbleMeta message={message} outgoing={outgoing} />
             </div>

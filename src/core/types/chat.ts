@@ -33,6 +33,8 @@ export type ChatMessage = {
   mediaId?: string
   mimeType?: string
   caption?: string
+  /** What the AI heard in a customer's voice note. */
+  voiceText?: string
   mediaUrl?: string
   reactionEmoji?: string
   reactionTargetId?: string
