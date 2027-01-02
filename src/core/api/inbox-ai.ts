@@ -7,6 +7,9 @@ export type InboxAiSettings = {
   ai_system_prompt: string | null
   ai_language: string | null
   ai_order_confirm_reply: string | null
+  /** Null or missing until the server supports the welcome message. */
+  welcome_message_enabled?: boolean | null
+  welcome_message?: string | null
   ai_third_party_consented: boolean
   premium: boolean
   ai_access: boolean
@@ -40,6 +43,8 @@ export async function updateInboxAiSettings(
     ai_system_prompt: string | null
     ai_language: string | null
     ai_order_confirm_reply: string | null
+    welcome_message_enabled: boolean
+    welcome_message: string | null
     ai_third_party_consent: true
   }>,
 ): Promise<InboxAiSettingsResponse> {
