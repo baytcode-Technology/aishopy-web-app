@@ -1,7 +1,14 @@
 export type RazorpayMode = 'test' | 'live'
 
+/** The chat fields are missing while the server is older than this screen. */
+export type CodConfig = {
+  enabled: boolean
+  chat_enabled?: boolean
+  chat_max_amount?: number | null
+}
+
 export type MerchantPaymentConfig = {
-  cod: { enabled: boolean }
+  cod: CodConfig
   razorpay: {
     enabled: boolean
     key_id: string | null
@@ -31,7 +38,7 @@ export type PaymentConfigResponse = {
 }
 
 export type UpdatePaymentConfigPayload = {
-  cod?: { enabled: boolean }
+  cod?: CodConfig
   razorpay?: {
     enabled?: boolean
     key_id?: string
